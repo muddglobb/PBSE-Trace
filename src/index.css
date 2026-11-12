@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Brand Colors */
+  --color-primary: #5147D9;
+  --color-primary-hover: #3F36B8;
+  --color-teal: #087F78;
+  --color-coral: #D96C5F;
+  --color-sun: #F4C95D;
+
+  /* Background & Surface */
+  --color-lavender: #EAE7FF;
+  --color-sky: #DFF3FF;
+  --color-surface: #FFFFFF;
+  --color-background: #F7F8FC;
+  --color-surface-subtle: #F0F1F8;
+
+  /* Text */
+  --color-ink: #23243A;
+  --color-ink-soft: #41445B;
+  --color-muted: #62677B;
+
+  /* Border */
+  --color-border: #E4E6EF;
+
+  /* Typography */
+  --font-heading: 'Manrope', sans-serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    @apply antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-white font-semibold px-6 py-2.5 rounded-lg transition-colors duration-200;
+    @apply hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2;
+  }
+
+  .btn-secondary {
+    @apply bg-surface text-ink-soft font-semibold px-6 py-2.5 rounded-lg border border-border transition-colors duration-200;
+    @apply hover:bg-surface-subtle focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2;
+  }
+
+  .card {
+    @apply bg-surface rounded-xl border border-border shadow-sm;
+  }
+}
