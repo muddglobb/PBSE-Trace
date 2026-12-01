@@ -45,6 +45,7 @@ export type TraceSubContainer =
   | 'evidence/files'
   | 'attestations'
   | 'portfolios'
+  | 'tasks'
 
 const TRACE_CONTAINER = 'trace/'
 
@@ -55,6 +56,7 @@ const ALL_SUB_CONTAINERS: TraceSubContainer[] = [
   'evidence/files',
   'attestations',
   'portfolios',
+  'tasks',
 ]
 
 export function normalizeContainerUrl(url: string): string {
@@ -243,6 +245,7 @@ export async function registerTraceTypeIndex(
       { forClass: SCHEMA.MediaObject, container: getSubContainerUrl(podUrl, 'evidence') },
       { forClass: SCHEMA.Review, container: getSubContainerUrl(podUrl, 'attestations') },
       { forClass: SCHEMA.Collection, container: getSubContainerUrl(podUrl, 'portfolios') },
+      { forClass: SCHEMA.Action, container: getSubContainerUrl(podUrl, 'tasks') },
     ]
 
     let changed = false

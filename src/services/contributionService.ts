@@ -45,6 +45,7 @@ import {
   contributionInputSchema,
   type ContributionInput,
 } from '@/lib/validation'
+import { validateAttestationForContribution } from '@/services/attestationService'
 import type {
   Contribution,
   ContributionCategory,
@@ -110,6 +111,10 @@ export function contributionToDataset(
     builder = builder.addStringNoLocale(SCHEMA.abstract, contribution.outputSummary)
   }
 
+  if (contribution.taskUri) {
+    builder = builder.addUrl(SCHEMA.isBasedOn, contribution.taskUri)
+  }
+
   for (const evUri of contribution.evidenceUris) {
     builder = builder.addUrl(SCHEMA.hasPart, evUri)
   }
@@ -165,6 +170,7 @@ export function datasetToContribution(
     outputSummary: getStringNoLocale(itThing, SCHEMA.abstract) ?? undefined,
     evidenceUris: getUrlAll(itThing, SCHEMA.hasPart),
     attestationUris: getUrlAll(itThing, SCHEMA.review),
+    taskUri: getUrl(itThing, SCHEMA.isBasedOn) ?? undefined,
     status: parseStatus(getStringNoLocale(itThing, SCHEMA.creativeWorkStatus)),
     visibility: parseVisibility(
       audienceThing ? getStringNoLocale(audienceThing, SCHEMA.audienceType) : null
@@ -211,7 +217,8 @@ export async function listContributions(
 export async function createContribution(
   session: Session,
   podUrl: string,
-  rawInput: ContributionInput
+  rawInput: ContributionInput,
+  options?: { taskUri?: string }
 ): Promise<Contribution> {
   const input = contributionInputSchema.parse(rawInput)
   const webId = session.info.webId
@@ -235,6 +242,7 @@ export async function createContribution(
     outputSummary: input.outputSummary,
     evidenceUris: [],
     attestationUris: [],
+    taskUri: options?.taskUri,
     status: input.status,
     visibility: input.visibility,
     createdAt: now,
@@ -332,7 +340,13 @@ export async function linkAttestationToContribution(
   contribution: Contribution,
   attestationThingUri: string
 ): Promise<Contribution> {
-  const normalized = toThingUrl(attestationThingUri, 'it')
+  // D3: Strictly verify schema:Review type, itemReviewed match, author, and ratingValue before linking
+  const validated = await validateAttestationForContribution(
+    attestationThingUri,
+    contribution.thingUri,
+    session.fetch
+  )
+  const normalized = validated.thingUri
   if (contribution.attestationUris.includes(normalized)) return contribution
   const updated: Contribution = {
     ...contribution,

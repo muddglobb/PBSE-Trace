@@ -36,7 +36,13 @@ import {
   saveOrUpdateDatasetAt,
   setResourcePublicRead,
 } from '@/lib/solid'
-import { generateId, sanitizeFileName, toResourceUrl, toThingUrl } from '@/lib/utils'
+import {
+  formatFileSize,
+  generateId,
+  sanitizeFileName,
+  toResourceUrl,
+  toThingUrl,
+} from '@/lib/utils'
 import {
   externalEvidenceInputSchema,
   fileEvidenceMetaSchema,
@@ -54,6 +60,24 @@ function parseVisibility(val: string | null): Visibility {
     return val
   }
   return 'private'
+}
+
+/**
+ * Computes a lowercase hex SHA-256 digest of a binary file/buffer (D5: schema:sha256).
+ */
+export async function computeSha256Hex(data: ArrayBuffer | Uint8Array): Promise<string | undefined> {
+  try {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return undefined
+    const view = data instanceof Uint8Array ? data : new Uint8Array(data)
+    const bufferCopy = new ArrayBuffer(view.byteLength)
+    new Uint8Array(bufferCopy).set(view)
+    const digest = await crypto.subtle.digest('SHA-256', bufferCopy)
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -91,6 +115,12 @@ export function evidenceToDataset(
     }
     if (evidence.mediaType) {
       builder = builder.addStringNoLocale(SCHEMA.encodingFormat, evidence.mediaType)
+    }
+    if (evidence.contentSize) {
+      builder = builder.addStringNoLocale(SCHEMA.contentSize, evidence.contentSize)
+    }
+    if (evidence.sha256) {
+      builder = builder.addStringNoLocale(SCHEMA.sha256, evidence.sha256)
     }
   } else if (evidence.externalUrl) {
     builder = builder.addUrl(SCHEMA.url, evidence.externalUrl)
@@ -140,6 +170,8 @@ export function datasetToEvidence(
     externalUrl: externalUrl ?? undefined,
     name: getStringNoLocale(itThing, SCHEMA.name) ?? 'Bukti',
     mediaType: getStringNoLocale(itThing, SCHEMA.encodingFormat) ?? undefined,
+    contentSize: getStringNoLocale(itThing, SCHEMA.contentSize) ?? undefined,
+    sha256: getStringNoLocale(itThing, SCHEMA.sha256) ?? undefined,
     description: getStringNoLocale(itThing, SCHEMA.description) ?? '',
     uploadedAt,
     visibility: parseVisibility(
@@ -249,6 +281,10 @@ export async function uploadFileEvidence(
   const metaUri = `${getSubContainerUrl(podUrl, 'evidence')}${id}.ttl`
   const now = new Date().toISOString()
 
+  const buffer = await file.arrayBuffer()
+  const sha256 = await computeSha256Hex(buffer)
+  const contentSize = formatFileSize(file.size)
+
   await overwriteFile(binaryUrl, file, {
     contentType: file.type || 'application/octet-stream',
     fetch: session.fetch,
@@ -263,6 +299,8 @@ export async function uploadFileEvidence(
     resourceUri: binaryUrl,
     name: file.name,
     mediaType: file.type || 'application/octet-stream',
+    contentSize,
+    sha256,
     description: parsedMeta.description,
     uploadedAt: now,
     visibility: parsedMeta.visibility,

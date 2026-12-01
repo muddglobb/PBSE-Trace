@@ -49,6 +49,12 @@ export const SCHEMA = {
   Collection: `${SCHEMA_NS}Collection`,
   Audience: `${SCHEMA_NS}Audience`,
   Person: `${SCHEMA_NS}Person`,
+  Action: `${SCHEMA_NS}Action`,
+
+  // ActionStatusType enum IRIs
+  PotentialActionStatus: `${SCHEMA_NS}PotentialActionStatus`,
+  ActiveActionStatus: `${SCHEMA_NS}ActiveActionStatus`,
+  CompletedActionStatus: `${SCHEMA_NS}CompletedActionStatus`,
 
   // Thing properties (inherited by all Schema.org types)
   identifier: `${SCHEMA_NS}identifier`,
@@ -80,6 +86,7 @@ export const SCHEMA = {
   temporalCoverage: `${SCHEMA_NS}temporalCoverage`,
   hasPart: `${SCHEMA_NS}hasPart`,
   isPartOf: `${SCHEMA_NS}isPartOf`,
+  isBasedOn: `${SCHEMA_NS}isBasedOn`,
   review: `${SCHEMA_NS}review`,
   creativeWorkStatus: `${SCHEMA_NS}creativeWorkStatus`,
   dateCreated: `${SCHEMA_NS}dateCreated`,
@@ -90,7 +97,18 @@ export const SCHEMA = {
 
   // MediaObject properties
   contentUrl: `${SCHEMA_NS}contentUrl`,
+  contentSize: `${SCHEMA_NS}contentSize`,
+  sha256: `${SCHEMA_NS}sha256`,
   uploadDate: `${SCHEMA_NS}uploadDate`,
+
+  // Action properties (Task Delegation)
+  actionStatus: `${SCHEMA_NS}actionStatus`,
+  agent: `${SCHEMA_NS}agent`,
+  participant: `${SCHEMA_NS}participant`,
+  object: `${SCHEMA_NS}object`,
+  result: `${SCHEMA_NS}result`,
+  startTime: `${SCHEMA_NS}startTime`,
+  endTime: `${SCHEMA_NS}endTime`,
 
   // Audience properties
   audienceType: `${SCHEMA_NS}audienceType`,

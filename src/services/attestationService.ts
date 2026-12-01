@@ -7,11 +7,11 @@
  *                            reviewBody, reviewRating -> #rating, dateCreated, schemaVersion)
  *   #rating a schema:Rating (ratingValue, alternateName, ratingExplanation)
  *
- * Each party writes ONLY to their own Solid Pod:
- *   1. Contributor grants read-only access to collaborator WebID on 1 contribution + selected evidence.
- *   2. Collaborator signs in with their own Pod, reviews, and writes schema:Review to THEIR Pod.
- *   3. Collaborator grants read access to contributor WebID (and optionally public).
- *   4. Contributor links the review URI into their contribution's schema:review predicate.
+ * Hardening (D3):
+ *   - Strict validation before linking (verify schema:Review, matching itemReviewed, valid author & ratingValue)
+ *   - Idempotent submission (retrying a review for the same contribution updates instead of duplicating)
+ *   - Private by default (public read requires explicit reviewer opt-in)
+ *   - Complete revocation (revokes contribution, evidence, and project if collaborator is not a project member)
  */
 
 import type { Session } from '@inrupt/solid-client-authn-browser'
@@ -25,6 +25,7 @@ import {
   getStringNoLocale,
   getThing,
   getUrl,
+  getUrlAll,
   saveSolidDatasetAt,
   setThing,
   type SolidDataset,
@@ -33,11 +34,17 @@ import { RDF, SCHEMA, SCHEMA_VERSION } from '@/lib/vocab'
 import {
   fetchWebIdProfile,
   getSubContainerUrl,
+  saveOrUpdateDatasetAt,
   setResourceAgentRead,
   setResourcePublicRead,
 } from '@/lib/solid'
 import { generateId, toResourceUrl, toThingUrl } from '@/lib/utils'
-import { attestationInputSchema, webIdSchema, type AttestationInput } from '@/lib/validation'
+import {
+  ATTESTATION_RESPONSES,
+  attestationInputSchema,
+  webIdSchema,
+  type AttestationInput,
+} from '@/lib/validation'
 import type { Attestation, AttestationResponse, Contribution, Evidence } from '@/types'
 
 const RESPONSE_LABELS: Record<AttestationResponse, string> = {
@@ -46,11 +53,11 @@ const RESPONSE_LABELS: Record<AttestationResponse, string> = {
   disputed: 'Disputed',
 }
 
-function parseResponse(val: string | null): AttestationResponse {
-  if (val === 'confirmed' || val === 'partially-confirmed' || val === 'disputed') {
-    return val
+function parseStrictResponse(val: string | null): AttestationResponse | null {
+  if (val && (ATTESTATION_RESPONSES as readonly string[]).includes(val)) {
+    return val as AttestationResponse
   }
-  return 'partially-confirmed'
+  return null
 }
 
 /**
@@ -102,8 +109,17 @@ export function datasetToAttestation(
   const itThing = getThing(dataset, toThingUrl(cleanUri, 'it'))
   if (!itThing) return null
 
+  const types = getUrlAll(itThing, RDF.type)
+  if (types.length > 0 && !types.includes(SCHEMA.Review)) {
+    return null
+  }
+
   const ratingUrl = getUrl(itThing, SCHEMA.reviewRating)
   const ratingThing = ratingUrl ? getThing(dataset, ratingUrl) : null
+  const parsedResponse = parseStrictResponse(
+    ratingThing ? getStringNoLocale(ratingThing, SCHEMA.ratingValue) : null
+  )
+  if (!parsedResponse) return null
 
   const id =
     getStringNoLocale(itThing, SCHEMA.identifier) ??
@@ -119,7 +135,7 @@ export function datasetToAttestation(
     thingUri: toThingUrl(cleanUri, 'it'),
     contributionUri: getUrl(itThing, SCHEMA.itemReviewed) ?? '',
     attesterWebId: getUrl(itThing, SCHEMA.author) ?? '',
-    response: parseResponse(ratingThing ? getStringNoLocale(ratingThing, SCHEMA.ratingValue) : null),
+    response: parsedResponse,
     scopeDescription:
       getStringNoLocale(itThing, SCHEMA.reviewAspect) ??
       (ratingThing ? getStringNoLocale(ratingThing, SCHEMA.ratingExplanation) : null) ??
@@ -131,6 +147,43 @@ export function datasetToAttestation(
 }
 
 /**
+ * Strictly validates a remote schema:Review resource before linking it to a contribution:
+ *  1. Resource exists and is readable.
+ *  2. rdf:type is https://schema.org/Review with valid ratingValue.
+ *  3. schema:itemReviewed matches the target Contribution URI.
+ *  4. schema:author is a valid WebID URL.
+ */
+export async function validateAttestationForContribution(
+  attestationUri: string,
+  expectedContributionThingUri: string,
+  customFetch: typeof fetch = fetch
+): Promise<Attestation> {
+  const cleanUri = toResourceUrl(attestationUri.trim())
+  const ds = await getSolidDataset(cleanUri, { fetch: customFetch })
+  const attestation = datasetToAttestation(ds, cleanUri)
+
+  if (!attestation) {
+    throw new Error(
+      'Resource pada URI tersebut bukan schema:Review TRACE yang valid atau nilai responsnya tidak dikenali.'
+    )
+  }
+
+  if (!attestation.attesterWebId || !webIdSchema.safeParse(attestation.attesterWebId).success) {
+    throw new Error('Identitas peninjau (schema:author) pada review tidak valid.')
+  }
+
+  const reviewedNormalized = toThingUrl(attestation.contributionUri, 'it')
+  const expectedNormalized = toThingUrl(expectedContributionThingUri, 'it')
+  if (!attestation.contributionUri || reviewedNormalized !== expectedNormalized) {
+    throw new Error(
+      'Review ini dibuat untuk kontribusi lain (schema:itemReviewed tidak cocok) sehingga tidak dapat ditautkan.'
+    )
+  }
+
+  return attestation
+}
+
+/**
  * Grants scoped read-only access to a collaborator WebID for a single contribution,
  * its parent project context, and explicitly selected evidence resources.
  */
@@ -139,71 +192,105 @@ export async function grantCollaboratorAttestationAccess(
   rawCollaboratorWebId: string,
   contribution: Contribution,
   selectedEvidences: Evidence[]
-): Promise<{ reviewLink: string; collaboratorWebId: string }> {
+): Promise<{ reviewLink: string; collaboratorWebId: string; aclWarnings: string[] }> {
   const collaboratorWebId = webIdSchema.parse(rawCollaboratorWebId)
+  const aclWarnings: string[] = []
 
   await setResourceAgentRead(session, contribution.uri, collaboratorWebId, true)
 
   if (contribution.projectUri) {
     await setResourceAgentRead(session, contribution.projectUri, collaboratorWebId, true).catch(
-      () => {}
+      () => {
+        aclWarnings.push('Gagal mengatur izin baca pada konteks proyek.')
+      }
     )
   }
 
   for (const ev of selectedEvidences) {
-    await setResourceAgentRead(session, ev.uri, collaboratorWebId, true).catch(() => {})
+    await setResourceAgentRead(session, ev.uri, collaboratorWebId, true).catch(() => {
+      aclWarnings.push(`Gagal mengatur izin baca untuk metadata bukti "${ev.name}".`)
+    })
     if (ev.kind === 'file' && ev.resourceUri) {
-      await setResourceAgentRead(session, ev.resourceUri, collaboratorWebId, true).catch(() => {})
+      await setResourceAgentRead(session, ev.resourceUri, collaboratorWebId, true).catch(() => {
+        aclWarnings.push(`Gagal mengatur izin baca untuk file bukti "${ev.name}".`)
+      })
     }
   }
 
   const reviewLink = `${window.location.origin}/attest?uri=${encodeURIComponent(contribution.uri)}`
-  return { reviewLink, collaboratorWebId }
+  return { reviewLink, collaboratorWebId, aclWarnings }
 }
 
 /**
- * Revokes a collaborator WebID's read access from a contribution and its evidence.
+ * Revokes a collaborator WebID's read access from a contribution, its evidence,
+ * and optionally its parent project (unless the collaborator is an active project member).
  */
 export async function revokeCollaboratorAttestationAccess(
   session: Session,
   collaboratorWebId: string,
   contribution: Contribution,
-  evidences: Evidence[]
-): Promise<void> {
+  evidences: Evidence[],
+  options?: { keepProjectRead?: boolean }
+): Promise<{ aclWarnings: string[] }> {
+  const aclWarnings: string[] = []
+
   await setResourceAgentRead(session, contribution.uri, collaboratorWebId, false)
 
   for (const ev of evidences) {
-    await setResourceAgentRead(session, ev.uri, collaboratorWebId, false).catch(() => {})
+    await setResourceAgentRead(session, ev.uri, collaboratorWebId, false).catch(() => {
+      aclWarnings.push(`Gagal mencabut akses metadata bukti "${ev.name}".`)
+    })
     if (ev.kind === 'file' && ev.resourceUri) {
-      await setResourceAgentRead(session, ev.resourceUri, collaboratorWebId, false).catch(() => {})
+      await setResourceAgentRead(session, ev.resourceUri, collaboratorWebId, false).catch(() => {
+        aclWarnings.push(`Gagal mencabut akses file bukti "${ev.name}".`)
+      })
     }
   }
+
+  if (!options?.keepProjectRead && contribution.projectUri) {
+    await setResourceAgentRead(session, contribution.projectUri, collaboratorWebId, false).catch(
+      () => {
+        aclWarnings.push('Gagal mencabut akses konteks proyek.')
+      }
+    )
+  }
+
+  return { aclWarnings }
 }
 
 /**
- * Writes a schema:Review attestation into the ATTESTER's own Solid Pod
- * and grants read access to the contributor (and optionally public read for portfolios).
+ * Writes (or idempotently updates) a schema:Review attestation into the ATTESTER's
+ * own Solid Pod and grants read access to the contributor (private by default unless
+ * `allowPublicRead` is explicitly enabled by the reviewer).
  */
 export async function createAttestation(
   session: Session,
   attesterPodUrl: string,
   rawInput: AttestationInput,
   contributorWebId: string,
-  allowPublicRead: boolean
+  allowPublicRead = false
 ): Promise<Attestation> {
   const input = attestationInputSchema.parse(rawInput)
   const attesterWebId = session.info.webId
   if (!attesterWebId) throw new Error('Sesi Solid kolaborator tidak aktif.')
 
-  const id = generateId()
-  const uri = `${getSubContainerUrl(attesterPodUrl, 'attestations')}${id}.ttl`
+  const targetContributionThingUri = toThingUrl(input.contributionUri, 'it')
   const now = new Date().toISOString()
+
+  // Idempotency: check if this reviewer already created a review for this exact contribution
+  const existingMine = await listMyWrittenAttestations(session, attesterPodUrl).catch(() => [])
+  const previous = existingMine.find(
+    (att) => toThingUrl(att.contributionUri, 'it') === targetContributionThingUri
+  )
+
+  const id = previous?.id ?? generateId()
+  const uri = previous?.uri ?? `${getSubContainerUrl(attesterPodUrl, 'attestations')}${id}.ttl`
 
   const attestation: Attestation = {
     id,
     uri,
     thingUri: toThingUrl(uri, 'it'),
-    contributionUri: toThingUrl(input.contributionUri, 'it'),
+    contributionUri: targetContributionThingUri,
     attesterWebId,
     response: input.response,
     scopeDescription: input.scopeDescription,
@@ -212,15 +299,21 @@ export async function createAttestation(
     schemaVersion: SCHEMA_VERSION,
   }
 
-  await saveSolidDatasetAt(uri, attestationToDataset(attestation), { fetch: session.fetch })
+  if (previous) {
+    await saveOrUpdateDatasetAt(
+      uri,
+      (base) => attestationToDataset(attestation, base),
+      session.fetch
+    )
+  } else {
+    await saveSolidDatasetAt(uri, attestationToDataset(attestation), { fetch: session.fetch })
+  }
 
   if (contributorWebId && contributorWebId !== attesterWebId) {
-    await setResourceAgentRead(session, uri, contributorWebId, true).catch(() => {})
+    await setResourceAgentRead(session, uri, contributorWebId, true)
   }
 
-  if (allowPublicRead) {
-    await setResourcePublicRead(session, uri, true).catch(() => {})
-  }
+  await setResourcePublicRead(session, uri, allowPublicRead).catch(() => {})
 
   return attestation
 }

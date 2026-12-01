@@ -6,6 +6,12 @@
  *   #it       a schema:Collection (identifier, name, description, author, hasPart[],
  *                                  dateCreated, dateModified, schemaVersion, audience -> #audience)
  *   #audience a schema:Audience   (audienceType)
+ *
+ * D4 Enhancements:
+ *   - Smart overlap-aware revoke: revoking a portfolio closes public:read on its
+ *     contributions, projects, and evidences ONLY IF they are not still referenced
+ *     by another active public portfolio (and not explicitly marked standalone public).
+ *   - Surfaces partial ACL warnings instead of silently swallowing errors.
  */
 
 import type { Session } from '@inrupt/solid-client-authn-browser'
@@ -52,6 +58,35 @@ function parseVisibility(val: string | null): Visibility {
     return val
   }
   return 'private'
+}
+
+function inferPodUrlFromResource(resourceUrl: string): string | null {
+  const idx = resourceUrl.indexOf('/trace/')
+  if (idx <= 0) return null
+  return `${resourceUrl.slice(0, idx)}/`
+}
+
+/**
+ * Pure helper (unit-testable): Computes which contribution URIs can safely have
+ * their public:read ACL revoked when `revokedPortfolio` is revoked, keeping intact
+ * any contribution still referenced by another active public portfolio.
+ */
+export function computeSafeRevokeContributionUris(
+  revokedPortfolio: Portfolio,
+  allPortfolios: Portfolio[]
+): string[] {
+  const protectedUris = new Set<string>()
+  for (const pf of allPortfolios) {
+    if (pf.uri === revokedPortfolio.uri) continue
+    if (pf.visibility !== 'public' && pf.visibility !== 'shared') continue
+    for (const cUri of pf.contributionUris) {
+      protectedUris.add(toThingUrl(cUri, 'it'))
+    }
+  }
+
+  return revokedPortfolio.contributionUris.filter(
+    (cUri) => !protectedUris.has(toThingUrl(cUri, 'it'))
+  )
 }
 
 /**
@@ -164,7 +199,7 @@ export async function createAndPublishPortfolio(
   rawInput: PortfolioInput,
   selectedContributions: Contribution[],
   includeEvidenceInPublic: boolean
-): Promise<{ portfolio: Portfolio; shareUrl: string }> {
+): Promise<{ portfolio: Portfolio; shareUrl: string; aclWarnings: string[] }> {
   const input = portfolioInputSchema.parse(rawInput)
   const webId = session.info.webId
   if (!webId) throw new Error('Sesi Solid tidak aktif.')
@@ -188,49 +223,128 @@ export async function createAndPublishPortfolio(
   }
 
   await saveSolidDatasetAt(uri, portfolioToDataset(portfolio), { fetch: session.fetch })
-
-  // Set granular public read access ONLY on selected resources
   await setResourcePublicRead(session, uri, true)
 
+  const aclWarnings: string[] = []
   const projectUris = new Set<string>()
+
   for (const contrib of selectedContributions) {
-    await setResourcePublicRead(session, contrib.uri, true).catch(() => {})
+    try {
+      await setResourcePublicRead(session, contrib.uri, true)
+    } catch {
+      aclWarnings.push(`Gagal membuka akses publik pada kontribusi "${contrib.title}".`)
+    }
     if (contrib.projectUri) projectUris.add(contrib.projectUri)
 
     if (includeEvidenceInPublic && contrib.evidenceUris.length > 0) {
       const evidences = await listEvidencesByUris(contrib.evidenceUris, session.fetch)
       for (const ev of evidences) {
-        await setResourcePublicRead(session, ev.uri, true).catch(() => {})
-        if (ev.kind === 'file' && ev.resourceUri) {
-          await setResourcePublicRead(session, ev.resourceUri, true).catch(() => {})
+        try {
+          await setResourcePublicRead(session, ev.uri, true)
+          if (ev.kind === 'file' && ev.resourceUri) {
+            await setResourcePublicRead(session, ev.resourceUri, true)
+          }
+        } catch {
+          aclWarnings.push(`Gagal membuka akses publik pada bukti "${ev.name}".`)
         }
       }
     }
   }
 
   for (const projUri of projectUris) {
-    await setResourcePublicRead(session, projUri, true).catch(() => {})
+    try {
+      await setResourcePublicRead(session, projUri, true)
+    } catch {
+      aclWarnings.push('Gagal membuka akses publik pada salah satu konteks proyek terkait.')
+    }
   }
 
   const shareUrl = `${window.location.origin}/view?uri=${encodeURIComponent(uri)}`
-  return { portfolio, shareUrl }
+  return { portfolio, shareUrl, aclWarnings }
 }
 
+/**
+ * Overlap-aware revoke (D4):
+ *  1. Revokes public:read on the portfolio resource itself and sets audienceType to 'private'.
+ *  2. Checks all other active public portfolios on the Pod.
+ *  3. Revokes public:read on contributions, evidences, and projects that were opened ONLY
+ *     for this portfolio (and are NOT standalone public or used by another active public portfolio).
+ */
 export async function revokePortfolioAccess(
   session: Session,
-  portfolio: Portfolio
+  portfolio: Portfolio,
+  podUrl?: string
 ): Promise<Portfolio> {
   await setResourcePublicRead(session, portfolio.uri, false)
+
   const updated: Portfolio = {
     ...portfolio,
     visibility: 'private',
     updatedAt: new Date().toISOString(),
   }
+
   await saveOrUpdateDatasetAt(
     updated.uri,
     (base) => portfolioToDataset(updated, base),
     session.fetch
   )
+
+  const resolvedPod = podUrl ?? inferPodUrlFromResource(portfolio.uri)
+  if (resolvedPod) {
+    const allPortfolios = await listPortfolios(session, resolvedPod).catch(() => [updated])
+    const safeToRevokeContribs = computeSafeRevokeContributionUris(updated, allPortfolios)
+
+    // Collect project URIs still needed by OTHER active public portfolios
+    const protectedProjectUris = new Set<string>()
+    for (const pf of allPortfolios) {
+      if (pf.uri === updated.uri) continue
+      if (pf.visibility !== 'public' && pf.visibility !== 'shared') continue
+      for (const cUri of pf.contributionUris) {
+        const c = await getContribution(cUri, session.fetch).catch(() => null)
+        if (c?.projectUri) {
+          protectedProjectUris.add(toThingUrl(c.projectUri, 'it'))
+        }
+      }
+    }
+
+    const candidateProjectUris = new Set<string>()
+
+    for (const cUri of safeToRevokeContribs) {
+      const contrib = await getContribution(cUri, session.fetch).catch(() => null)
+      if (!contrib) continue
+
+      if (contrib.visibility !== 'public') {
+        await setResourcePublicRead(session, contrib.uri, false).catch(() => {})
+      }
+
+      if (contrib.evidenceUris.length > 0) {
+        const evidences = await listEvidencesByUris(contrib.evidenceUris, session.fetch).catch(
+          () => []
+        )
+        for (const ev of evidences) {
+          if (ev.visibility !== 'public') {
+            await setResourcePublicRead(session, ev.uri, false).catch(() => {})
+            if (ev.kind === 'file' && ev.resourceUri) {
+              await setResourcePublicRead(session, ev.resourceUri, false).catch(() => {})
+            }
+          }
+        }
+      }
+
+      if (contrib.projectUri) {
+        candidateProjectUris.add(toThingUrl(contrib.projectUri, 'it'))
+      }
+    }
+
+    for (const projThingUri of candidateProjectUris) {
+      if (protectedProjectUris.has(projThingUri)) continue
+      const proj = await getProject(projThingUri, session.fetch).catch(() => null)
+      if (proj && proj.visibility !== 'public') {
+        await setResourcePublicRead(session, proj.uri, false).catch(() => {})
+      }
+    }
+  }
+
   return updated
 }
 
@@ -239,6 +353,20 @@ export async function republishPortfolioAccess(
   portfolio: Portfolio
 ): Promise<Portfolio> {
   await setResourcePublicRead(session, portfolio.uri, true)
+
+  // Also restore public:read on the portfolio's selected contributions & their projects
+  const projectUris = new Set<string>()
+  for (const cUri of portfolio.contributionUris) {
+    await setResourcePublicRead(session, cUri, true).catch(() => {})
+    const contrib = await getContribution(cUri, session.fetch).catch(() => null)
+    if (contrib?.projectUri) {
+      projectUris.add(contrib.projectUri)
+    }
+  }
+  for (const projUri of projectUris) {
+    await setResourcePublicRead(session, projUri, true).catch(() => {})
+  }
+
   const updated: Portfolio = {
     ...portfolio,
     visibility: 'public',
@@ -256,6 +384,10 @@ export async function deletePortfolio(
   session: Session,
   portfolio: Portfolio
 ): Promise<void> {
+  // Revoke public access cleanly before deleting so orphaned resources don't remain exposed
+  if (portfolio.visibility === 'public') {
+    await revokePortfolioAccess(session, portfolio).catch(() => {})
+  }
   await deleteSolidDataset(portfolio.uri, { fetch: session.fetch })
 }
 

@@ -50,7 +50,8 @@ export default function AttestPage() {
   const [response, setResponse] = useState<AttestationResponse>('confirmed')
   const [scopeDescription, setScopeDescription] = useState('')
   const [comment, setComment] = useState('')
-  const [allowPublicRead, setAllowPublicRead] = useState(true)
+  // D3: Private by default — reviewer must explicitly opt in for public portfolio readability
+  const [allowPublicRead, setAllowPublicRead] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   const [createdAttestation, setCreatedAttestation] = useState<Attestation | null>(null)
@@ -141,7 +142,10 @@ export default function AttestPage() {
         allowPublicRead
       )
       setCreatedAttestation(created)
-      setMyAttestations((prev) => [created, ...prev])
+      setMyAttestations((prev) => [
+        created,
+        ...prev.filter((item) => item.uri !== created.uri),
+      ])
       setScopeDescription('')
       setComment('')
     } catch (err) {
@@ -386,7 +390,8 @@ export default function AttestPage() {
                     className="mt-0.5 rounded border-border text-primary"
                   />
                   <span>
-                    Izinkan pembaca portofolio publik melihat konfirmasi ini (set ACL{' '}
+                    Izinkan pembaca portofolio publik melihat konfirmasi ini (opsional — default{' '}
+                    <strong>privat hanya untuk pemilik kontribusi</strong>; jika dicentang akan membuka ACL{' '}
                     <code>public: read</code> pada file review ini saja).
                   </span>
                 </label>
