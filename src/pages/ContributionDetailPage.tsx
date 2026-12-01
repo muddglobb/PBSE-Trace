@@ -43,7 +43,12 @@ import {
   listAttestationsByUris,
   revokeCollaboratorAttestationAccess,
 } from '@/services/attestationService'
-import { describeSolidError, getResourceAccessSummary } from '@/lib/solid'
+import {
+  describeSolidError,
+  getResourceAccessSummary,
+  setResourceAgentRead,
+} from '@/lib/solid'
+import { resolveProjectTeammates } from '@/services/projectFeedService'
 import { contributionToJsonLd } from '@/lib/jsonld'
 import { formatDate, formatDateRange } from '@/lib/utils'
 import type {
@@ -126,6 +131,24 @@ export default function ContributionDetailPage() {
     void loadAll()
   }, [loadAll])
 
+  const shareEvidenceWithProjectTeammates = useCallback(
+    async (ev: Evidence) => {
+      if (!project || !session.info.webId) return
+      const teammates = await resolveProjectTeammates(
+        project,
+        session.info.webId,
+        session.fetch
+      ).catch(() => [])
+      for (const mate of teammates) {
+        await setResourceAgentRead(session, ev.uri, mate.webId, true).catch(() => {})
+        if (ev.kind === 'file' && ev.resourceUri) {
+          await setResourceAgentRead(session, ev.resourceUri, mate.webId, true).catch(() => {})
+        }
+      }
+    },
+    [project, session]
+  )
+
   const handleAddLinkEvidence = async (e: FormEvent) => {
     e.preventDefault()
     if (!contribution || !podUrl) return
@@ -136,8 +159,9 @@ export default function ContributionDetailPage() {
         name: evName,
         externalUrl: evUrl,
         description: evDesc,
-        visibility: contribution.visibility === 'public' ? 'public' : 'private',
+        visibility: contribution.visibility === 'public' ? 'public' : contribution.visibility,
       })
+      await shareEvidenceWithProjectTeammates(res.evidence)
       setContribution(res.contribution)
       setEvidences((prev) => [...prev, res.evidence])
       setEvName('')
@@ -164,8 +188,9 @@ export default function ContributionDetailPage() {
         contribution,
         evFile,
         evDesc,
-        contribution.visibility === 'public' ? 'public' : 'private'
+        contribution.visibility === 'public' ? 'public' : contribution.visibility
       )
+      await shareEvidenceWithProjectTeammates(res.evidence)
       setContribution(res.contribution)
       setEvidences((prev) => [...prev, res.evidence])
       setEvFile(null)
@@ -607,6 +632,21 @@ export default function ContributionDetailPage() {
                   <p className="text-xs text-muted">
                     Masukkan Solid WebID rekan tim/dosen. TRACE akan memberi izin <strong>read-only</strong> hanya pada kontribusi ini, konteks proyeknya, dan bukti yang ada.
                   </p>
+                  {project && project.members.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-muted">Pilih rekan proyek:</span>
+                      {project.members.map((m) => (
+                        <button
+                          key={m.webId}
+                          type="button"
+                          onClick={() => setCollabWebId(m.webId)}
+                          className="text-[11px] font-semibold bg-lavender/70 text-primary hover:bg-lavender px-2.5 py-1 rounded-full"
+                        >
+                          {m.role} ({m.webId.replace(/^https?:\/\//, '').slice(0, 24)}…)
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="url"

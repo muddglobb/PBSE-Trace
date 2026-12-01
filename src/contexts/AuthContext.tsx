@@ -100,6 +100,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const bootstrapPod = useCallback(
     async (activeWebId: string, preferredPodUrl?: string) => {
+      // Mark immediately before awaiting so concurrent onLogin + resolveIncomingRedirect
+      // callbacks never trigger duplicate initializeTraceContainer() calls (409 Conflict).
+      initializedWebIdRef.current = activeWebId
       setIsInitializingPod(true)
       setAuthError(null)
       try {
@@ -111,6 +114,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setPodUrl(targetPod)
 
         if (!targetPod) {
+          initializedWebIdRef.current = null
           setPodReady(false)
           setAuthError(
             'Pod root URL (pim:storage) tidak ditemukan pada profil WebID kamu.'
@@ -120,8 +124,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
         await initializeTraceContainer(session, targetPod)
         setPodReady(true)
-        initializedWebIdRef.current = activeWebId
       } catch (err) {
+        initializedWebIdRef.current = null
         setPodReady(false)
         setAuthError(
           describeSolidError(err, 'Gagal menginisialisasi container /trace/ di Solid Pod.')

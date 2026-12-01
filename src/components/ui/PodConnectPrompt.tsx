@@ -1,7 +1,9 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, CloudOff, Loader2, RefreshCw } from 'lucide-react'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import type { ReactNode } from 'react'
+
+export const POST_LOGIN_PATH_KEY = 'trace:postLoginPath'
 
 export function PodConnectPrompt({
   title = 'Hubungkan Solid Pod untuk mulai',
@@ -10,7 +12,15 @@ export function PodConnectPrompt({
   title?: string
   description?: string
 }) {
+  const location = useLocation()
   const { isLoading, isInitializingPod, authError, retryPodInit, isLoggedIn } = useSolidAuth()
+
+  const handleRememberReturnPath = () => {
+    const target = `${location.pathname}${location.search}`
+    if (target && target !== '/settings') {
+      window.sessionStorage.setItem(POST_LOGIN_PATH_KEY, target)
+    }
+  }
 
   if (isLoading || isInitializingPod) {
     return (
@@ -58,7 +68,11 @@ export function PodConnectPrompt({
       </div>
       <h2 className="font-manrope font-bold text-xl text-ink mb-2">{title}</h2>
       <p className="text-sm text-muted max-w-md mx-auto mb-6">{description}</p>
-      <Link to="/settings" className="btn-primary inline-flex items-center gap-2 text-sm">
+      <Link
+        to="/settings"
+        onClick={handleRememberReturnPath}
+        className="btn-primary inline-flex items-center gap-2 text-sm"
+      >
         Hubungkan Solid Pod
       </Link>
     </div>

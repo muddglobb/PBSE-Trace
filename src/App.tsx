@@ -4,6 +4,7 @@ import LandingPage from '@/pages/LandingPage'
 import DashboardPage from '@/pages/DashboardPage'
 import ProjectsPage from '@/pages/ProjectsPage'
 import ProjectDetailPage from '@/pages/ProjectDetailPage'
+import JoinProjectPage from '@/pages/JoinProjectPage'
 import ContributionsPage from '@/pages/ContributionsPage'
 import ContributionDetailPage from '@/pages/ContributionDetailPage'
 import AttestPage from '@/pages/AttestPage'
@@ -25,6 +26,7 @@ function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/detail" element={<ProjectDetailPage />} />
+          <Route path="/projects/join" element={<JoinProjectPage />} />
           <Route path="/contributions" element={<ContributionsPage />} />
           <Route path="/contributions/detail" element={<ContributionDetailPage />} />
           <Route path="/attest" element={<AttestPage />} />

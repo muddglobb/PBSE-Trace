@@ -9,6 +9,8 @@ import {
   Plus,
   Search,
   Trash2,
+  UserPlus,
+  Users,
   X,
 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
@@ -18,6 +20,7 @@ import { JsonLdPreviewModal } from '@/components/ui/JsonLdPreviewModal'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { useProjects } from '@/hooks/useProjects'
 import { useContributions } from '@/hooks/useContributions'
+import { contributionBelongsToProject } from '@/services/projectService'
 import { projectToJsonLd } from '@/lib/jsonld'
 import { describeSolidError } from '@/lib/solid'
 import { formatDateRange } from '@/lib/utils'
@@ -125,14 +128,23 @@ export default function ProjectsPage() {
           </p>
         </div>
         {isLoggedIn && podReady && (
-          <button
-            type="button"
-            onClick={handleOpenNew}
-            className="btn-primary inline-flex items-center gap-2 text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Buat Proyek
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/projects/join"
+              className="btn-secondary inline-flex items-center gap-2 text-sm py-2.5 px-4"
+            >
+              <UserPlus className="w-4 h-4" />
+              Gabung Proyek
+            </Link>
+            <button
+              type="button"
+              onClick={handleOpenNew}
+              className="btn-primary inline-flex items-center gap-2 text-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Buat Proyek
+            </button>
+          </div>
         )}
       </div>
 
@@ -271,6 +283,24 @@ export default function ProjectsPage() {
                 />
               </div>
 
+              <div>
+                <label htmlFor="proj-visibility" className="block text-xs font-semibold text-ink mb-1.5">
+                  Akses bergabung untuk orang lain (Solid ACL)
+                </label>
+                <select
+                  id="proj-visibility"
+                  value={form.visibility}
+                  onChange={(e) =>
+                    setForm({ ...form, visibility: e.target.value as ProjectInput['visibility'] })
+                  }
+                  className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="private">Privat — hanya saya (bisa ubah nanti di Detail Proyek)</option>
+                  <option value="collaborator">Khusus diundang — undang rekan lewat WebID setelah dibuat</option>
+                  <option value="public">Terbuka via link undangan — siapa saja yang punya link bisa bergabung</option>
+                </select>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button type="button" onClick={handleCloseForm} className="btn-secondary text-sm">
                   Batal
@@ -343,7 +373,9 @@ export default function ProjectsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filtered.map((project, idx) => {
-                const count = contributions.filter((c) => c.projectUri === project.thingUri).length
+                const count = contributions.filter((c) =>
+                  contributionBelongsToProject(c.projectUri, project)
+                ).length
                 const tileStyle = ACCENT_TILES[idx % ACCENT_TILES.length]
                 return (
                   <div
@@ -356,12 +388,20 @@ export default function ProjectsPage() {
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tileStyle}`}>
                             <FolderOpen className="w-5 h-5" />
                           </div>
-                          <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-xs font-semibold text-muted">
                               {CATEGORY_LABELS[project.category] || project.category}
                             </span>
+                            {(project.sharedSourceUri || project.members.length > 0) && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky text-teal">
+                                <Users className="w-3 h-3" />
+                                {project.sharedSourceUri
+                                  ? 'Gabung'
+                                  : `${project.members.length + 1} anggota`}
+                              </span>
+                            )}
                             {project.status === 'Archived' && (
-                              <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-muted">
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-muted">
                                 Diarsipkan
                               </span>
                             )}

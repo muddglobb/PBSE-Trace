@@ -31,7 +31,11 @@ import {
   type SolidDataset,
 } from '@inrupt/solid-client'
 import { RDF, SCHEMA } from '@/lib/vocab'
-import { getSubContainerUrl, setResourcePublicRead } from '@/lib/solid'
+import {
+  getSubContainerUrl,
+  saveOrUpdateDatasetAt,
+  setResourcePublicRead,
+} from '@/lib/solid'
 import { generateId, sanitizeFileName, toResourceUrl, toThingUrl } from '@/lib/utils'
 import {
   externalEvidenceInputSchema,
@@ -292,7 +296,11 @@ export async function setEvidencePublicRead(
     ...evidence,
     visibility: isPublic ? 'public' : 'private',
   }
-  await saveSolidDatasetAt(updated.uri, evidenceToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => evidenceToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 

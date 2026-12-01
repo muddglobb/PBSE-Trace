@@ -28,7 +28,11 @@ import {
   type SolidDataset,
 } from '@inrupt/solid-client'
 import { RDF, SCHEMA, SCHEMA_VERSION } from '@/lib/vocab'
-import { getSubContainerUrl, setResourcePublicRead } from '@/lib/solid'
+import {
+  getSubContainerUrl,
+  saveOrUpdateDatasetAt,
+  setResourcePublicRead,
+} from '@/lib/solid'
 import {
   buildTemporalCoverage,
   generateId,
@@ -271,8 +275,11 @@ export async function updateContribution(
     updatedAt: new Date().toISOString(),
   }
 
-  const dataset = contributionToDataset(updated)
-  await saveSolidDatasetAt(updated.uri, dataset, { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => contributionToDataset(updated, base),
+    session.fetch
+  )
 
   if (existing.visibility !== updated.visibility) {
     await setResourcePublicRead(session, updated.uri, updated.visibility === 'public').catch(
@@ -294,7 +301,11 @@ export async function linkEvidenceToContribution(
     evidenceUris: [...contribution.evidenceUris, evidenceThingUri],
     updatedAt: new Date().toISOString(),
   }
-  await saveSolidDatasetAt(updated.uri, contributionToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => contributionToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 
@@ -308,7 +319,11 @@ export async function unlinkEvidenceFromContribution(
     evidenceUris: contribution.evidenceUris.filter((u) => u !== evidenceThingUri),
     updatedAt: new Date().toISOString(),
   }
-  await saveSolidDatasetAt(updated.uri, contributionToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => contributionToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 
@@ -325,7 +340,11 @@ export async function linkAttestationToContribution(
     // Note: intentionally do NOT bump updatedAt when only linking an attestation,
     // so contribution.updatedAt reflects material edits by the contributor!
   }
-  await saveSolidDatasetAt(updated.uri, contributionToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => contributionToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 
@@ -345,7 +364,11 @@ export async function setContributionVisibility(
     visibility,
     updatedAt: new Date().toISOString(),
   }
-  await saveSolidDatasetAt(updated.uri, contributionToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => contributionToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 

@@ -19,6 +19,7 @@ import type { Session } from '@inrupt/solid-client-authn-browser'
 import {
   buildThing,
   createContainerAt,
+  createSolidDataset,
   createThing,
   getPodUrlAll,
   getSolidDataset,
@@ -26,6 +27,7 @@ import {
   getThing,
   getThingAll,
   getUrl,
+  removeThing,
   saveSolidDatasetAt,
   setThing,
   solidDatasetAsTurtle,
@@ -156,7 +158,7 @@ export async function fetchWebIdProfile(
 
 /**
  * Ensures a Solid container exists. Creates it ONLY when the server returns 404.
- * Re-throws 401/403 or network failures instead of masking them.
+ * Ignores 409/412 if another concurrent call created the container simultaneously.
  */
 export async function ensureContainer(
   containerUrl: string,
@@ -167,11 +169,50 @@ export async function ensureContainer(
     await getSolidDataset(normalized, { fetch: customFetch })
   } catch (err) {
     if (isNotFoundError(err)) {
-      await createContainerAt(normalized, { fetch: customFetch })
+      try {
+        await createContainerAt(normalized, { fetch: customFetch })
+      } catch (createErr) {
+        const status =
+          (createErr as { statusCode?: number; response?: { status?: number } })?.statusCode ??
+          (createErr as { response?: { status?: number } })?.response?.status
+        if (status === 409 || status === 412) {
+          return
+        }
+        throw createErr
+      }
       return
     }
     throw err
   }
+}
+
+/**
+ * Safely creates or updates a Solid RDF resource without triggering HTTP 412
+ * Precondition Failed. For existing resources, fetches the current SolidDataset
+ * (preserving ETag & resource metadata), clears previous things, and applies
+ * the new things so @inrupt/solid-client issues a valid PATCH/PUT update.
+ */
+export async function saveOrUpdateDatasetAt(
+  resourceUrl: string,
+  buildDataset: (baseDataset: SolidDataset) => SolidDataset,
+  customFetch: typeof fetch
+): Promise<SolidDataset> {
+  const cleanUri = toResourceUrl(resourceUrl)
+  let base: SolidDataset
+
+  try {
+    const existing = await getSolidDataset(cleanUri, { fetch: customFetch })
+    base = getThingAll(existing).reduce((ds, thing) => removeThing(ds, thing), existing)
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      base = createSolidDataset()
+    } else {
+      throw err
+    }
+  }
+
+  const nextDataset = buildDataset(base)
+  return saveSolidDatasetAt(cleanUri, nextDataset, { fetch: customFetch })
 }
 
 /**

@@ -43,12 +43,24 @@ export interface ResourceAccessSummary {
   agentReadWebIds: string[]
 }
 
+export interface ProjectMember {
+  webId: string
+  role: string
+  joinedAt?: string // YYYY-MM-DD
+  name?: string
+}
+
 export interface Project {
   id: string
   /** Resource URL on the Solid Pod, e.g. https://<pod>/trace/projects/<id>.ttl */
   uri: string
   /** Thing URI (#it), e.g. https://<pod>/trace/projects/<id>.ttl#it */
   thingUri: string
+  /**
+   * If this user joined someone else's project, schema:sameAs points to the
+   * canonical owner's Project Thing URI (#it) so all team contributions share one Project identity.
+   */
+  sharedSourceUri?: string
   title: string
   category: ProjectCategory | string
   description: string
@@ -56,6 +68,8 @@ export interface Project {
   endedAt?: string // YYYY-MM-DD, optional if ongoing
   role: string
   organizationName?: string
+  /** Other team members recorded via schema:member (OrganizationRole) */
+  members: ProjectMember[]
   status: ProjectStatus
   visibility: Visibility
   ownerWebId: string

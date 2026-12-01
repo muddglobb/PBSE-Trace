@@ -26,6 +26,7 @@ export function projectToJsonLd(project: Project) {
     mainEntity: {
       '@type': 'Project',
       '@id': project.thingUri,
+      ...(project.sharedSourceUri ? { sameAs: project.sharedSourceUri } : {}),
       identifier: project.id,
       name: project.title,
       description: project.description,
@@ -44,16 +45,27 @@ export function projectToJsonLd(project: Project) {
             },
           }
         : {}),
-      member: {
-        '@type': 'OrganizationRole',
-        roleName: project.role,
-        startDate: project.startedAt,
-        ...(project.endedAt ? { endDate: project.endedAt } : {}),
-        member: {
-          '@type': 'Person',
-          '@id': project.ownerWebId,
+      member: [
+        {
+          '@type': 'OrganizationRole',
+          roleName: project.role,
+          startDate: project.startedAt,
+          ...(project.endedAt ? { endDate: project.endedAt } : {}),
+          member: {
+            '@type': 'Person',
+            '@id': project.ownerWebId,
+          },
         },
-      },
+        ...project.members.map((m) => ({
+          '@type': 'OrganizationRole',
+          roleName: m.role,
+          ...(m.joinedAt ? { startDate: m.joinedAt } : {}),
+          member: {
+            '@type': 'Person',
+            '@id': m.webId,
+          },
+        })),
+      ],
     },
   }
 }

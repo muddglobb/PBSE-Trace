@@ -29,6 +29,7 @@ import { RDF, SCHEMA, SCHEMA_VERSION } from '@/lib/vocab'
 import {
   fetchWebIdProfile,
   getSubContainerUrl,
+  saveOrUpdateDatasetAt,
   setResourcePublicRead,
 } from '@/lib/solid'
 import { generateId, toResourceUrl, toThingUrl } from '@/lib/utils'
@@ -225,7 +226,11 @@ export async function revokePortfolioAccess(
     visibility: 'private',
     updatedAt: new Date().toISOString(),
   }
-  await saveSolidDatasetAt(updated.uri, portfolioToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => portfolioToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 
@@ -239,7 +244,11 @@ export async function republishPortfolioAccess(
     visibility: 'public',
     updatedAt: new Date().toISOString(),
   }
-  await saveSolidDatasetAt(updated.uri, portfolioToDataset(updated), { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => portfolioToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 

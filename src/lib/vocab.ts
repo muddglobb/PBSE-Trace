@@ -56,6 +56,7 @@ export const SCHEMA = {
   alternateName: `${SCHEMA_NS}alternateName`,
   description: `${SCHEMA_NS}description`,
   url: `${SCHEMA_NS}url`,
+  sameAs: `${SCHEMA_NS}sameAs`,
   additionalType: `${SCHEMA_NS}additionalType`,
 
   // Organization & Project properties

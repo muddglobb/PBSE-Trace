@@ -7,6 +7,11 @@ import { evidenceToDataset, datasetToEvidence } from '@/services/evidenceService
 import { attestationToDataset, datasetToAttestation } from '@/services/attestationService'
 import { portfolioToDataset, datasetToPortfolio } from '@/services/portfolioService'
 import {
+  datasetToProjectFeed,
+  projectFeedToDataset,
+  type ProjectFeedData,
+} from '@/services/projectFeedService'
+import {
   attestationToJsonLd,
   contributionToJsonLd,
   evidenceToJsonLd,
@@ -51,6 +56,7 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
       id: 'proj-001',
       uri: 'https://nara.pod.example/trace/projects/proj-001.ttl',
       thingUri: 'https://nara.pod.example/trace/projects/proj-001.ttl#it',
+      sharedSourceUri: 'https://ketua.pod.example/trace/projects/master-001.ttl#it',
       title: 'Seminar Teknologi Kampus 2026',
       category: 'committee',
       description: 'Seminar tahunan mahasiswa membahas teknologi web terdesentralisasi.',
@@ -58,8 +64,15 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
       endedAt: '2026-09-30',
       role: 'Koordinator Registrasi',
       organizationName: 'BEM Fakultas Ilmu Komputer',
+      members: [
+        {
+          webId: 'https://budi.pod.example/profile/card#me',
+          role: 'Divisi Acara',
+          joinedAt: '2026-07-05',
+        },
+      ],
       status: 'Active',
-      visibility: 'private',
+      visibility: 'collaborator',
       ownerWebId: 'https://nara.pod.example/profile/card#me',
       createdAt: '2026-07-01T08:00:00.000Z',
       updatedAt: '2026-07-02T09:30:00.000Z',
@@ -74,6 +87,7 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
     expect(turtle).toContain('a schema:Project')
     expect(turtle).toContain('a schema:OrganizationRole')
     expect(turtle).toContain('a schema:DigitalDocument')
+    expect(turtle).toContain('schema:sameAs')
     expect(turtle).not.toContain('http://schema.org/')
 
     const parsed = datasetToProject(ds, project.uri)
@@ -83,7 +97,9 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
     expect(jsonld['@context']).toBe('https://schema.org')
     expect(jsonld['@type']).toBe('DigitalDocument')
     expect(jsonld.mainEntity['@type']).toBe('Project')
-    expect(jsonld.mainEntity.member['@type']).toBe('OrganizationRole')
+    expect(jsonld.mainEntity.sameAs).toBe(project.sharedSourceUri)
+    expect(Array.isArray(jsonld.mainEntity.member)).toBe(true)
+    expect(jsonld.mainEntity.member).toHaveLength(2)
   })
 
   it('round-trips Contribution <-> schema:CreativeWork with temporalCoverage, hasPart, and review', async () => {
@@ -228,6 +244,26 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
     })
     expect(archive['@context']).toBe('https://schema.org')
     expect(archive.hasPart).toHaveLength(1)
+  })
+
+  it('round-trips Per-Project Team Feed <-> schema:Collection (100% Schema.org)', async () => {
+    const feed: ProjectFeedData = {
+      uri: 'https://budi.pod.example/trace/projects/feed-proj-001.ttl',
+      canonicalProjectId: 'proj-001',
+      canonicalProjectUri: 'https://nara.pod.example/trace/projects/proj-001.ttl#it',
+      authorWebId: 'https://budi.pod.example/profile/card#me',
+      contributionUris: ['https://budi.pod.example/trace/contributions/c-budi-1.ttl#it'],
+      updatedAt: '2026-09-02T10:00:00.000Z',
+    }
+
+    const ds = projectFeedToDataset(feed)
+    assertPureSchemaOrgDataset(ds)
+
+    const turtle = await solidDatasetAsTurtle(ds)
+    expect(turtle).toContain('@prefix schema: <https://schema.org/>.')
+    expect(turtle).toContain('a schema:Collection')
+
+    expect(datasetToProjectFeed(ds, feed.uri)).toEqual(feed)
   })
 
   it('validates user inputs with Zod before writing to Solid Pod', () => {

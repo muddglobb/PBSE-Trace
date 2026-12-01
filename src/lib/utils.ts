@@ -82,6 +82,27 @@ export function toResourceUrl(uri: string): string {
 }
 
 /**
+ * Accepts either a raw Solid Pod resource URI (e.g. https://pod/trace/projects/id.ttl)
+ * OR a full TRACE share/invite link containing a `?uri=` query parameter
+ * (e.g. http://localhost:5173/projects/join?uri=https%3A%2F%2F...),
+ * and returns the clean Solid Pod resource URI.
+ */
+export function unwrapResourceUri(rawInput: string): string {
+  const trimmed = rawInput.trim()
+  if (!trimmed) return ''
+  try {
+    const parsed = new URL(trimmed)
+    const nestedUri = parsed.searchParams.get('uri')
+    if (nestedUri && (nestedUri.startsWith('http://') || nestedUri.startsWith('https://'))) {
+      return nestedUri.trim()
+    }
+  } catch {
+    // Keep original string for downstream validation
+  }
+  return trimmed
+}
+
+/**
  * Appends a fragment (default `#it`) to a Solid resource URL.
  */
 export function toThingUrl(resourceUrl: string, fragment = 'it'): string {

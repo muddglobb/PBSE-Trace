@@ -24,7 +24,7 @@ import {
 } from '@/services/attestationService'
 import { attestationToJsonLd } from '@/lib/jsonld'
 import { describeSolidError, fetchWebIdProfile } from '@/lib/solid'
-import { formatDate, formatDateRange } from '@/lib/utils'
+import { formatDate, formatDateRange, unwrapResourceUri } from '@/lib/utils'
 import type {
   Attestation,
   AttestationResponse,
@@ -37,7 +37,7 @@ export default function AttestPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { session, podUrl, isLoggedIn, podReady } = useSolidAuth()
 
-  const initialUri = searchParams.get('uri') || ''
+  const initialUri = unwrapResourceUri(searchParams.get('uri') || '')
   const [uriInput, setUriInput] = useState(initialUri)
   const [targetContribution, setTargetContribution] = useState<Contribution | null>(null)
   const [targetProject, setTargetProject] = useState<Project | null>(null)
@@ -60,12 +60,13 @@ export default function AttestPage() {
 
   const loadTarget = useCallback(
     async (targetUrl: string) => {
-      if (!targetUrl.trim() || !isLoggedIn || !podReady) return
+      const resolvedUrl = unwrapResourceUri(targetUrl)
+      if (!resolvedUrl || !isLoggedIn || !podReady) return
       setLoadingTarget(true)
       setError(null)
       setCreatedAttestation(null)
       try {
-        const c = await getContribution(targetUrl.trim(), session.fetch)
+        const c = await getContribution(resolvedUrl, session.fetch)
         if (!c) {
           setTargetContribution(null)
           setError('Kontribusi tidak ditemukan pada URI tersebut.')
@@ -114,9 +115,11 @@ export default function AttestPage() {
 
   const handleFetchSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (!uriInput.trim()) return
-    setSearchParams({ uri: uriInput.trim() }, { replace: true })
-    void loadTarget(uriInput.trim())
+    const resolved = unwrapResourceUri(uriInput)
+    if (!resolved) return
+    setUriInput(resolved)
+    setSearchParams({ uri: resolved }, { replace: true })
+    void loadTarget(resolved)
   }
 
   const handleSubmitAttestation = async (e: FormEvent) => {

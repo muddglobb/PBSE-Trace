@@ -13,6 +13,11 @@ import { useProjects } from '@/hooks/useProjects'
 import { useContributions } from '@/hooks/useContributions'
 import { describeSolidError } from '@/lib/solid'
 import { formatDateRange } from '@/lib/utils'
+import { contributionBelongsToProject } from '@/services/projectService'
+import {
+  resolveProjectTeammates,
+  syncMyProjectTeamFeed,
+} from '@/services/projectFeedService'
 import {
   CONTRIBUTION_CATEGORIES,
   contributionInputSchema,
@@ -35,7 +40,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 export default function ContributionsPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { isLoggedIn, podReady } = useSolidAuth()
+  const { session, podUrl, webId, isLoggedIn, podReady } = useSolidAuth()
   const { projects, loading: loadingProjects } = useProjects()
   const { contributions, loading, error, refresh, add } = useContributions()
 
@@ -100,7 +105,42 @@ export default function ContributionsPage() {
 
     setSaving(true)
     try {
-      const created = await add(parsed.data)
+      const targetProject = projectMap.get(parsed.data.projectUri)
+      const isTeamProject = Boolean(
+        targetProject &&
+          (targetProject.members.length > 0 ||
+            targetProject.sharedSourceUri ||
+            targetProject.visibility === 'public')
+      )
+
+      const created = await add({
+        ...parsed.data,
+        visibility:
+          parsed.data.visibility === 'private' && isTeamProject
+            ? 'collaborator'
+            : parsed.data.visibility,
+      })
+
+      // Automatically sync per-project team feed & grant read ACL to teammates
+      if (targetProject && podUrl && webId) {
+        const teammates = await resolveProjectTeammates(targetProject, webId, session.fetch).catch(
+          () => []
+        )
+        if (teammates.length > 0 || targetProject.visibility === 'public') {
+          const allMyInProject = [
+            created,
+            ...contributions.filter((c) => contributionBelongsToProject(c.projectUri, targetProject)),
+          ]
+          await syncMyProjectTeamFeed(
+            session,
+            podUrl,
+            targetProject,
+            allMyInProject,
+            teammates.map((t) => t.webId)
+          ).catch(() => {})
+        }
+      }
+
       handleCloseForm()
       navigate(`/contributions/detail?uri=${encodeURIComponent(created.uri)}`)
     } catch (err) {

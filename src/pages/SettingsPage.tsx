@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
   Download,
@@ -12,7 +13,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
-import { ErrorBanner } from '@/components/ui/PodConnectPrompt'
+import { ErrorBanner, POST_LOGIN_PATH_KEY } from '@/components/ui/PodConnectPrompt'
 import { DEFAULT_SOLID_IDP, useSolidAuth } from '@/hooks/useSolidAuth'
 import { getTraceContainerUrl } from '@/lib/solid'
 import { exportAllToJsonLd } from '@/lib/jsonld'
@@ -29,6 +30,7 @@ const IDP_PRESETS = [
 ]
 
 export default function SettingsPage() {
+  const navigate = useNavigate()
   const {
     session,
     isLoggedIn,
@@ -45,6 +47,16 @@ export default function SettingsPage() {
     retryPodInit,
     selectPodUrl,
   } = useSolidAuth()
+
+  useEffect(() => {
+    if (isLoggedIn && podReady) {
+      const returnTo = window.sessionStorage.getItem(POST_LOGIN_PATH_KEY)
+      if (returnTo && returnTo.startsWith('/') && returnTo !== '/settings') {
+        window.sessionStorage.removeItem(POST_LOGIN_PATH_KEY)
+        navigate(returnTo, { replace: true })
+      }
+    }
+  }, [isLoggedIn, podReady, navigate])
 
   const [idp, setIdp] = useState(DEFAULT_SOLID_IDP)
   const [connecting, setConnecting] = useState(false)

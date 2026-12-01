@@ -3,11 +3,13 @@
  *
  * Storage path: <podRoot>/trace/projects/<uuid>.ttl
  * Schema.org graph per resource:
- *   #doc      a schema:DigitalDocument (metadata: dateCreated, dateModified, creativeWorkStatus, schemaVersion, audience, mainEntity -> #it)
- *   #it       a schema:Project         (identifier, name, description, keywords, foundingDate, dissolutionDate, founder, member -> #role, parentOrganization -> #org)
- *   #role     a schema:OrganizationRole (roleName, member, startDate, endDate)
- *   #org      a schema:Organization    (name) [optional]
- *   #audience a schema:Audience        (audienceType)
+ *   #doc        a schema:DigitalDocument (metadata: dateCreated, dateModified, creativeWorkStatus, schemaVersion, audience, mainEntity -> #it)
+ *   #it         a schema:Project         (identifier, name, description, keywords, foundingDate, dissolutionDate,
+ *                                         founder, sameAs [if joined], member -> #role & #member-N, parentOrganization -> #org)
+ *   #role       a schema:OrganizationRole (roleName, member, startDate, endDate) — this Pod holder's role
+ *   #member-N   a schema:OrganizationRole (roleName, member, startDate) — invited collaborators
+ *   #org        a schema:Organization    (name) [optional]
+ *   #audience   a schema:Audience        (audienceType)
  */
 
 import type { Session } from '@inrupt/solid-client-authn-browser'
@@ -22,15 +24,21 @@ import {
   getStringNoLocale,
   getThing,
   getUrl,
+  getUrlAll,
   saveSolidDatasetAt,
   setThing,
   type SolidDataset,
 } from '@inrupt/solid-client'
 import { RDF, SCHEMA, SCHEMA_VERSION } from '@/lib/vocab'
-import { getSubContainerUrl, setResourcePublicRead } from '@/lib/solid'
+import {
+  getSubContainerUrl,
+  saveOrUpdateDatasetAt,
+  setResourceAgentRead,
+  setResourcePublicRead,
+} from '@/lib/solid'
 import { generateId, toResourceUrl, toThingUrl } from '@/lib/utils'
-import { projectInputSchema, type ProjectInput } from '@/lib/validation'
-import type { Project, ProjectStatus, Visibility } from '@/types'
+import { projectInputSchema, webIdSchema, type ProjectInput } from '@/lib/validation'
+import type { Project, ProjectMember, ProjectStatus, Visibility } from '@/types'
 
 function parseVisibility(val: string | null): Visibility {
   if (val === 'private' || val === 'collaborator' || val === 'shared' || val === 'public') {
@@ -41,6 +49,46 @@ function parseVisibility(val: string | null): Visibility {
 
 function parseProjectStatus(val: string | null): ProjectStatus {
   return val === 'Archived' ? 'Archived' : 'Active'
+}
+
+/**
+ * Returns the canonical shared identity URI of a project (schema:sameAs if joined,
+ * otherwise its own #it URI).
+ */
+export function getCanonicalProjectUri(project: Project): string {
+  return project.sharedSourceUri ?? project.thingUri
+}
+
+/**
+ * Returns the canonical UUID/slug shared across all team members' Pods for a project.
+ */
+export function getCanonicalProjectId(project: Project): string {
+  const canonicalResource = toResourceUrl(getCanonicalProjectUri(project))
+  const fileName = canonicalResource.split('/').pop() || project.id
+  return fileName.replace(/\.ttl$/, '')
+}
+
+/**
+ * Returns true if a contribution's projectUri matches either the project's local #it URI
+ * or its shared canonical URI (schema:sameAs).
+ */
+export function contributionBelongsToProject(
+  contributionProjectUri: string,
+  project: Project
+): boolean {
+  return (
+    contributionProjectUri === project.thingUri ||
+    (Boolean(project.sharedSourceUri) && contributionProjectUri === project.sharedSourceUri)
+  )
+}
+
+/**
+ * Builds the shareable join invitation link for a Project resource.
+ */
+export function buildProjectJoinLink(projectResourceUri: string): string {
+  return `${window.location.origin}/projects/join?uri=${encodeURIComponent(
+    toResourceUrl(projectResourceUri)
+  )}`
 }
 
 /**
@@ -93,6 +141,10 @@ export function projectToDataset(
     .addUrl(SCHEMA.founder, project.ownerWebId)
     .addUrl(SCHEMA.member, roleUrl)
 
+  if (project.sharedSourceUri) {
+    projectBuilder = projectBuilder.addUrl(SCHEMA.sameAs, project.sharedSourceUri)
+  }
+
   if (project.endedAt) {
     projectBuilder = projectBuilder.addStringNoLocale(SCHEMA.dissolutionDate, project.endedAt)
   }
@@ -105,6 +157,20 @@ export function projectToDataset(
     ds = setThing(ds, orgThing)
     projectBuilder = projectBuilder.addUrl(SCHEMA.parentOrganization, orgUrl)
   }
+
+  // Persist invited/team members as additional schema:OrganizationRole nodes
+  project.members.forEach((member, idx) => {
+    const memberRoleUrl = toThingUrl(project.uri, `member-${idx}`)
+    let mBuilder = buildThing(createThing({ url: memberRoleUrl }))
+      .addUrl(RDF.type, SCHEMA.OrganizationRole)
+      .addUrl(SCHEMA.member, member.webId)
+      .addStringNoLocale(SCHEMA.roleName, member.role)
+    if (member.joinedAt) {
+      mBuilder = mBuilder.addStringNoLocale(SCHEMA.startDate, member.joinedAt)
+    }
+    ds = setThing(ds, mBuilder.build())
+    projectBuilder = projectBuilder.addUrl(SCHEMA.member, memberRoleUrl)
+  })
 
   const projectThing = projectBuilder.build()
 
@@ -127,8 +193,31 @@ export function datasetToProject(
   const itThing = getThing(dataset, toThingUrl(cleanUri, 'it'))
   if (!itThing) return null
 
-  const roleUrl = getUrl(itThing, SCHEMA.member)
-  const roleThing = roleUrl ? getThing(dataset, roleUrl) : null
+  const types = getUrlAll(itThing, RDF.type)
+  if (types.length > 0 && !types.includes(SCHEMA.Project)) {
+    return null
+  }
+
+  const primaryRoleUrl = toThingUrl(cleanUri, 'role')
+  const memberRoleUrls = getUrlAll(itThing, SCHEMA.member)
+
+  const roleThing =
+    getThing(dataset, primaryRoleUrl) ??
+    (memberRoleUrls[0] ? getThing(dataset, memberRoleUrls[0]) : null)
+
+  const members: ProjectMember[] = []
+  for (const mUrl of memberRoleUrls) {
+    if (mUrl === primaryRoleUrl) continue
+    const mThing = getThing(dataset, mUrl)
+    if (!mThing) continue
+    const mWebId = getUrl(mThing, SCHEMA.member)
+    if (!mWebId) continue
+    members.push({
+      webId: mWebId,
+      role: getStringNoLocale(mThing, SCHEMA.roleName) ?? 'Anggota',
+      joinedAt: getStringNoLocale(mThing, SCHEMA.startDate) ?? undefined,
+    })
+  }
 
   const orgUrl = getUrl(itThing, SCHEMA.parentOrganization)
   const orgThing = orgUrl ? getThing(dataset, orgUrl) : null
@@ -149,6 +238,7 @@ export function datasetToProject(
     id,
     uri: cleanUri,
     thingUri: toThingUrl(cleanUri, 'it'),
+    sharedSourceUri: getUrl(itThing, SCHEMA.sameAs) ?? undefined,
     title: getStringNoLocale(itThing, SCHEMA.name) ?? 'Proyek Tanpa Nama',
     category: getStringNoLocale(itThing, SCHEMA.keywords) ?? 'other',
     description: getStringNoLocale(itThing, SCHEMA.description) ?? '',
@@ -162,7 +252,10 @@ export function datasetToProject(
       undefined,
     role: (roleThing ? getStringNoLocale(roleThing, SCHEMA.roleName) : null) ?? 'Kontributor',
     organizationName: orgThing ? (getStringNoLocale(orgThing, SCHEMA.name) ?? undefined) : undefined,
-    status: parseProjectStatus(docThing ? getStringNoLocale(docThing, SCHEMA.creativeWorkStatus) : null),
+    members,
+    status: parseProjectStatus(
+      docThing ? getStringNoLocale(docThing, SCHEMA.creativeWorkStatus) : null
+    ),
     visibility: parseVisibility(
       audienceThing ? getStringNoLocale(audienceThing, SCHEMA.audienceType) : null
     ),
@@ -189,8 +282,8 @@ export async function listProjects(
 ): Promise<Project[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'projects')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
-  const resourceUrls = getContainedResourceUrlAll(containerDataset).filter((u) =>
-    u.endsWith('.ttl')
+  const resourceUrls = getContainedResourceUrlAll(containerDataset).filter(
+    (u) => u.endsWith('.ttl') && !u.split('/').pop()?.startsWith('feed-')
   )
 
   const results = await Promise.allSettled(
@@ -231,6 +324,7 @@ export async function createProject(
     endedAt: input.endedAt,
     role: input.role,
     organizationName: input.organizationName,
+    members: [],
     status: 'Active',
     visibility: input.visibility,
     ownerWebId: webId,
@@ -242,7 +336,7 @@ export async function createProject(
   const dataset = projectToDataset(project)
   await saveSolidDatasetAt(uri, dataset, { fetch: session.fetch })
 
-  if (project.visibility === 'public') {
+  if (project.visibility === 'public' || project.visibility === 'shared') {
     await setResourcePublicRead(session, uri, true).catch(() => {})
   }
 
@@ -268,16 +362,196 @@ export async function updateProject(
     updatedAt: new Date().toISOString(),
   }
 
-  const dataset = projectToDataset(updated)
-  await saveSolidDatasetAt(updated.uri, dataset, { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => projectToDataset(updated, base),
+    session.fetch
+  )
 
   if (existing.visibility !== updated.visibility) {
-    await setResourcePublicRead(session, updated.uri, updated.visibility === 'public').catch(
-      () => {}
-    )
+    const isPublic = updated.visibility === 'public' || updated.visibility === 'shared'
+    await setResourcePublicRead(session, updated.uri, isPublic).catch(() => {})
   }
 
   return updated
+}
+
+/**
+ * Updates a Project's Solid ACL visibility (private / collaborator / public)
+ * so other users can discover and join the project via its invitation link.
+ */
+export async function setProjectVisibility(
+  session: Session,
+  existing: Project,
+  visibility: Visibility
+): Promise<Project> {
+  const isPublic = visibility === 'public' || visibility === 'shared'
+  await setResourcePublicRead(session, existing.uri, isPublic)
+
+  const updated: Project = {
+    ...existing,
+    visibility,
+    updatedAt: new Date().toISOString(),
+  }
+
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => projectToDataset(updated, base),
+    session.fetch
+  )
+
+  return updated
+}
+
+/**
+ * Invites a collaborator by Solid WebID:
+ *  1. Grants read-only Solid ACL access on this Project .ttl resource.
+ *  2. Records the collaborator as a schema:OrganizationRole under schema:member.
+ *  3. Returns the updated Project and a shareable /projects/join?uri=... link.
+ */
+export async function inviteProjectMember(
+  session: Session,
+  existing: Project,
+  rawMemberWebId: string,
+  role = 'Anggota Tim'
+): Promise<{ project: Project; inviteLink: string }> {
+  const memberWebId = webIdSchema.parse(rawMemberWebId)
+  const cleanRole = role.trim() || 'Anggota Tim'
+
+  if (memberWebId === session.info.webId) {
+    throw new Error('Kamu sudah menjadi pemilik proyek ini.')
+  }
+
+  await setResourceAgentRead(session, existing.uri, memberWebId, true)
+
+  const today = new Date().toISOString().slice(0, 10)
+  const alreadyIdx = existing.members.findIndex((m) => m.webId === memberWebId)
+  const nextMembers: ProjectMember[] =
+    alreadyIdx >= 0
+      ? existing.members.map((m, i) => (i === alreadyIdx ? { ...m, role: cleanRole } : m))
+      : [...existing.members, { webId: memberWebId, role: cleanRole, joinedAt: today }]
+
+  const nextVisibility: Visibility =
+    existing.visibility === 'private' ? 'collaborator' : existing.visibility
+
+  const updated: Project = {
+    ...existing,
+    members: nextMembers,
+    visibility: nextVisibility,
+    updatedAt: new Date().toISOString(),
+  }
+
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => projectToDataset(updated, base),
+    session.fetch
+  )
+
+  return {
+    project: updated,
+    inviteLink: buildProjectJoinLink(updated.uri),
+  }
+}
+
+/**
+ * Removes an invited member from schema:member and revokes their Solid ACL read access.
+ */
+export async function removeProjectMember(
+  session: Session,
+  existing: Project,
+  memberWebId: string
+): Promise<Project> {
+  await setResourceAgentRead(session, existing.uri, memberWebId, false).catch(() => {})
+
+  const nextMembers = existing.members.filter((m) => m.webId !== memberWebId)
+  const nextVisibility: Visibility =
+    existing.visibility === 'collaborator' && nextMembers.length === 0
+      ? 'private'
+      : existing.visibility
+
+  const updated: Project = {
+    ...existing,
+    members: nextMembers,
+    visibility: nextVisibility,
+    updatedAt: new Date().toISOString(),
+  }
+
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => projectToDataset(updated, base),
+    session.fetch
+  )
+
+  return updated
+}
+
+/**
+ * Joins a shared Project hosted on another user's Solid Pod.
+ * Saves a local schema:Project membership entry in the current user's Pod
+ * linked to the canonical project URI via schema:sameAs.
+ */
+export async function joinSharedProject(
+  session: Session,
+  podUrl: string,
+  sourceProject: Project,
+  myRole: string
+): Promise<Project> {
+  const webId = session.info.webId
+  if (!webId) throw new Error('Sesi Solid tidak aktif.')
+
+  const canonicalUri = getCanonicalProjectUri(sourceProject)
+
+  // Check if user already joined this project
+  const myProjects = await listProjects(session, podUrl)
+  const existing = myProjects.find(
+    (p) => p.thingUri === canonicalUri || p.sharedSourceUri === canonicalUri
+  )
+  if (existing) {
+    return existing
+  }
+
+  const id = generateId()
+  const uri = `${getSubContainerUrl(podUrl, 'projects')}${id}.ttl`
+  const now = new Date().toISOString()
+
+  // Include original project owner + teammates (excluding self) so member can pick them for attestation
+  const teammates: ProjectMember[] = []
+  if (sourceProject.ownerWebId && sourceProject.ownerWebId !== webId) {
+    teammates.push({
+      webId: sourceProject.ownerWebId,
+      role: sourceProject.role || 'Pemilik Proyek',
+      joinedAt: sourceProject.startedAt,
+    })
+  }
+  for (const m of sourceProject.members) {
+    if (m.webId !== webId && !teammates.some((t) => t.webId === m.webId)) {
+      teammates.push(m)
+    }
+  }
+
+  const joinedProject: Project = {
+    id,
+    uri,
+    thingUri: toThingUrl(uri, 'it'),
+    sharedSourceUri: canonicalUri,
+    title: sourceProject.title,
+    category: sourceProject.category,
+    description: sourceProject.description,
+    startedAt: sourceProject.startedAt,
+    endedAt: sourceProject.endedAt,
+    role: myRole.trim() || 'Anggota Tim',
+    organizationName: sourceProject.organizationName,
+    members: teammates,
+    status: 'Active',
+    visibility: 'private',
+    ownerWebId: webId,
+    createdAt: now,
+    updatedAt: now,
+    schemaVersion: SCHEMA_VERSION,
+  }
+
+  await saveSolidDatasetAt(uri, projectToDataset(joinedProject), { fetch: session.fetch })
+  return joinedProject
 }
 
 export async function setProjectArchived(
@@ -290,8 +564,11 @@ export async function setProjectArchived(
     status: archived ? 'Archived' : 'Active',
     updatedAt: new Date().toISOString(),
   }
-  const dataset = projectToDataset(updated)
-  await saveSolidDatasetAt(updated.uri, dataset, { fetch: session.fetch })
+  await saveOrUpdateDatasetAt(
+    updated.uri,
+    (base) => projectToDataset(updated, base),
+    session.fetch
+  )
   return updated
 }
 
