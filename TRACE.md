@@ -751,17 +751,17 @@ The verifier creates an attestation resource in their own Pod, referencing the c
 
 ### 15.5 Data format
 
-Use a consistent, documented schema. A practical direction is JSON-LD or RDF-compatible resources with a stable context and type identifiers. Avoid storing arbitrary, undocumented JSON if interoperability is a stated product goal.
+TRACE stores all personal records in RDF Turtle (`text/turtle`) on the user's Solid Pod using **100% standard `https://schema.org/` classes and properties** (canonical HTTPS IRIs), with direct JSON-LD export (`"@context": "https://schema.org"`) for portability and validation at [validator.schema.org](https://validator.schema.org/).
 
-Possible conceptual types:
+Core Schema.org types used by TRACE:
 
-- `trace:Project`
-- `trace:Contribution`
-- `trace:Evidence`
-- `trace:Attestation`
-- `trace:PortfolioSelection`
+- **Project:** `schema:Project` (wrapped with `#doc` `schema:DigitalDocument` via `schema:mainEntity`, and role via `schema:OrganizationRole`)
+- **Contribution:** `schema:CreativeWork` (`schema:about` → Project, `schema:temporalCoverage`, `schema:hasPart` → Evidence, `schema:review` → Attestation)
+- **Evidence:** `schema:MediaObject` (binary file stored in Pod via `schema:contentUrl`) or `schema:DigitalDocument` (external link via `schema:url`)
+- **Attestation (Option B — Attester-Owned):** `schema:Review` + `schema:Rating` (stored on the collaborator's own Pod; `schema:ratingValue` stores structured text `confirmed | partially-confirmed | disputed`, never numeric rankings)
+- **Portfolio:** `schema:Collection` (`schema:hasPart` → selected Contribution URIs)
 
-The `trace:` namespace is a project vocabulary placeholder. Before a public release, choose a stable namespace/domain and version the schema. The app should be able to parse older schema versions or provide a migration path.
+Each entity is stored as **one dedicated `.ttl` resource** so Solid Access Control (WAC/ACP via `universalAccess`) can be enforced per contribution, per evidence file, and per portfolio without leaking private data.
 
 ### 15.6 Conceptual data model
 
@@ -824,39 +824,51 @@ Attestation
 
 The model above is conceptual. The team must decide whether to represent relationships as RDF triples, JSON-LD references, or another Solid-compatible format after testing the SDK and provider.
 
-### 15.7 Example JSON-LD shape
+### 15.7 Implemented Schema.org JSON-LD shape
 
-The following is an illustrative application-level shape, not a finalized public vocabulary or production-ready standard.
+The following matches TRACE's implemented `https://schema.org/` mapping (also stored natively as RDF Turtle on the Solid Pod):
 
 ```json
 {
-  "@context": {
-    "trace": "https://example.org/trace/v1#",
-    "schema": "https://schema.org/",
-    "dcterms": "http://purl.org/dc/terms/"
+  "@context": "https://schema.org",
+  "@type": "CreativeWork",
+  "@id": "https://pod.example/trace/contributions/example-001.ttl#it",
+  "identifier": "example-001",
+  "name": "Prepared the workshop registration workflow",
+  "description": "Designed the registration form, structured participant data, and tested the confirmation flow.",
+  "abstract": "Registration form, participant spreadsheet, and post-event attendance recap.",
+  "author": {
+    "@type": "Person",
+    "@id": "https://person.example/profile/card#me"
   },
-  "@id": "urn:trace:contribution:example-001",
-  "@type": "trace:Contribution",
-  "trace:title": "Prepared the workshop registration workflow",
-  "trace:description": "Designed the registration form, structured participant data, and tested the confirmation flow.",
-  "trace:project": "urn:trace:project:example-001",
-  "trace:contributor": "https://person.example/profile/card#me",
-  "trace:category": "operations",
-  "trace:startedAt": "2026-08-01",
-  "trace:endedAt": "2026-08-12",
-  "trace:evidence": [
+  "about": {
+    "@type": "Project",
+    "@id": "https://pod.example/trace/projects/project-001.ttl#it"
+  },
+  "keywords": "operations",
+  "temporalCoverage": "2026-08-01/2026-08-12",
+  "hasPart": [
     {
-      "@type": "trace:Evidence",
-      "trace:resource": "https://pod.example/trace/evidence/registration-form.pdf",
-      "trace:label": "Registration form"
+      "@type": "MediaObject",
+      "@id": "https://pod.example/trace/evidence/ev-001.ttl#it",
+      "name": "registration-form.pdf",
+      "contentUrl": "https://pod.example/trace/evidence/files/ev-001-registration-form.pdf",
+      "encodingFormat": "application/pdf"
     }
   ],
-  "trace:attestationStatus": "pending",
-  "dcterms:created": "2026-08-12T10:00:00Z"
+  "review": [
+    "https://collaborator.example/trace/attestations/att-001.ttl#it"
+  ],
+  "creativeWorkStatus": "Recorded",
+  "dateCreated": "2026-08-12T10:00:00.000Z",
+  "dateModified": "2026-08-12T10:00:00.000Z",
+  "schemaVersion": "https://schema.org/version/latest/",
+  "audience": {
+    "@type": "Audience",
+    "audienceType": "collaborator"
+  }
 }
 ```
-
-Before implementing, resolve whether the selected Solid libraries and Pod provider support the serialization, media types, resource operations, and permissions that the team intends to use. The sample uses an example namespace and fake URIs.
 
 ---
 

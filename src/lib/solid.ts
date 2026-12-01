@@ -1,95 +1,336 @@
 /**
- * Solid Pod Helpers for TRACE
+ * Solid Pod Core Helpers for TRACE
  *
- * TRACE stores all contribution data as Linked Data (Turtle/JSON-LD) on the
- * user's personal Solid Pod. Data is organized under a dedicated container:
+ * Manages Pod discovery (pim:storage), WebID profile reading, container
+ * initialization (404-safe), Solid Type Index interoperability, and real
+ * WAC/ACP access control via @inrupt/solid-client universalAccess.
  *
- *   <podUrl>/trace/
- *     projects/       — Project resources
- *     contributions/  — Contribution resources
- *     evidence/       — Evidence file attachments
- *     attestations/   — Received attestation resources
- *
- * Data format: Turtle (text/turtle) with TRACE vocabulary terms mapped to
- * schema.org, Dublin Core, and a custom TRACE ontology namespace:
- *   https://trace.app/ns#
+ * Container layout on the user's Solid Pod:
+ *   <podRoot>/trace/
+ *     projects/        — 1 .ttl per schema:Project
+ *     contributions/   — 1 .ttl per schema:CreativeWork
+ *     evidence/        — 1 .ttl per schema:MediaObject | schema:DigitalDocument
+ *       files/         — uploaded binary evidence files
+ *     attestations/    — 1 .ttl per schema:Review written by this user
+ *     portfolios/      — 1 .ttl per schema:Collection
  */
 
 import type { Session } from '@inrupt/solid-client-authn-browser'
 import {
+  buildThing,
   createContainerAt,
+  createThing,
+  getPodUrlAll,
   getSolidDataset,
+  getStringNoLocale,
+  getThing,
+  getThingAll,
+  getUrl,
+  saveSolidDatasetAt,
+  setThing,
+  solidDatasetAsTurtle,
   universalAccess,
+  type SolidDataset,
 } from '@inrupt/solid-client'
+import { FOAF, RDF, SCHEMA, SOLID, VCARD } from '@/lib/vocab'
+import { fallbackNameFromWebId, generateId, toResourceUrl } from '@/lib/utils'
+import type { ResourceAccessSummary, SolidProfile } from '@/types'
+
+export type TraceSubContainer =
+  | 'projects'
+  | 'contributions'
+  | 'evidence'
+  | 'evidence/files'
+  | 'attestations'
+  | 'portfolios'
 
 const TRACE_CONTAINER = 'trace/'
 
-/**
- * Returns the URL of the TRACE root container on a given Pod.
- */
-export function getTraceContainerUrl(podUrl: string): string {
-  const base = podUrl.endsWith('/') ? podUrl : `${podUrl}/`
-  return `${base}${TRACE_CONTAINER}`
+const ALL_SUB_CONTAINERS: TraceSubContainer[] = [
+  'projects',
+  'contributions',
+  'evidence',
+  'evidence/files',
+  'attestations',
+  'portfolios',
+]
+
+export function normalizeContainerUrl(url: string): string {
+  return url.endsWith('/') ? url : `${url}/`
 }
 
-/**
- * Returns the URL of a specific sub-container within the TRACE container.
- */
-export function getSubContainerUrl(
-  podUrl: string,
-  sub: 'projects' | 'contributions' | 'evidence' | 'attestations'
-): string {
+export function getTraceContainerUrl(podUrl: string): string {
+  return `${normalizeContainerUrl(podUrl)}${TRACE_CONTAINER}`
+}
+
+export function getSubContainerUrl(podUrl: string, sub: TraceSubContainer): string {
   return `${getTraceContainerUrl(podUrl)}${sub}/`
 }
 
 /**
- * Initializes the TRACE container hierarchy on the user's Pod.
- * Creates the root container and all sub-containers if they don't yet exist.
- * This should be called once after the user logs in for the first time.
+ * Checks whether an error thrown by @inrupt/solid-client is an HTTP 404 Not Found.
+ */
+export function isNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { statusCode?: number; response?: { status?: number } }
+  return e.statusCode === 404 || e.response?.status === 404
+}
+
+/**
+ * Checks whether an error thrown by @inrupt/solid-client is HTTP 401 or 403.
+ */
+export function isUnauthorizedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { statusCode?: number; response?: { status?: number } }
+  const code = e.statusCode ?? e.response?.status
+  return code === 401 || code === 403
+}
+
+/**
+ * Formats a user-friendly Indonesian error message from a Solid fetch error.
+ */
+export function describeSolidError(err: unknown, fallback = 'Gagal menghubungi Solid Pod.'): string {
+  if (isUnauthorizedError(err)) {
+    return 'Akses ditolak oleh Solid Pod (401/403). Pastikan kamu memiliki izin untuk resource ini.'
+  }
+  if (isNotFoundError(err)) {
+    return 'Resource tidak ditemukan di Solid Pod (404).'
+  }
+  if (err instanceof Error && err.message) {
+    return err.message
+  }
+  return fallback
+}
+
+/**
+ * Discovers the user's Solid Pod root URL(s) and display name from their WebID profile.
+ */
+export async function fetchWebIdProfile(
+  webId: string,
+  customFetch: typeof fetch = fetch
+): Promise<SolidProfile> {
+  let podUrls: string[] = []
+  let name: string | null = null
+
+  try {
+    podUrls = await getPodUrlAll(webId, { fetch: customFetch })
+  } catch {
+    podUrls = []
+  }
+
+  try {
+    const profileDataset = await getSolidDataset(toResourceUrl(webId), { fetch: customFetch })
+    const profileThing = getThing(profileDataset, webId)
+    if (profileThing) {
+      name =
+        getStringNoLocale(profileThing, SCHEMA.name) ??
+        getStringNoLocale(profileThing, FOAF.name) ??
+        getStringNoLocale(profileThing, VCARD.fn) ??
+        null
+    }
+  } catch {
+    // Non-fatal: fallback to WebID-derived name
+  }
+
+  // Fallback Pod root if WebID profile omits pim:storage
+  if (podUrls.length === 0) {
+    try {
+      const parsed = new URL(webId)
+      const profileIdx = parsed.pathname.indexOf('/profile/')
+      if (profileIdx > 0) {
+        podUrls = [`${parsed.origin}${parsed.pathname.slice(0, profileIdx)}/`]
+      } else {
+        podUrls = [`${parsed.origin}/`]
+      }
+    } catch {
+      podUrls = []
+    }
+  }
+
+  return {
+    webId,
+    name: name || fallbackNameFromWebId(webId),
+    podUrls: podUrls.map(normalizeContainerUrl),
+  }
+}
+
+/**
+ * Ensures a Solid container exists. Creates it ONLY when the server returns 404.
+ * Re-throws 401/403 or network failures instead of masking them.
+ */
+export async function ensureContainer(
+  containerUrl: string,
+  customFetch: typeof fetch
+): Promise<void> {
+  const normalized = normalizeContainerUrl(containerUrl)
+  try {
+    await getSolidDataset(normalized, { fetch: customFetch })
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      await createContainerAt(normalized, { fetch: customFetch })
+      return
+    }
+    throw err
+  }
+}
+
+/**
+ * Best-effort registration of TRACE's Schema.org containers inside the user's
+ * solid:privateTypeIndex so other Solid apps can discover TRACE data.
+ */
+export async function registerTraceTypeIndex(
+  session: Session,
+  podUrl: string
+): Promise<void> {
+  const webId = session.info.webId
+  if (!webId) return
+
+  try {
+    const profileDataset = await getSolidDataset(toResourceUrl(webId), { fetch: session.fetch })
+    const profileThing = getThing(profileDataset, webId)
+    if (!profileThing) return
+
+    const privateTypeIndexUrl = getUrl(profileThing, SOLID.privateTypeIndex)
+    if (!privateTypeIndexUrl) return
+
+    let typeIndexDataset = await getSolidDataset(privateTypeIndexUrl, { fetch: session.fetch })
+    const existingThings = getThingAll(typeIndexDataset)
+
+    const registrations: Array<{ forClass: string; container: string }> = [
+      { forClass: SCHEMA.Project, container: getSubContainerUrl(podUrl, 'projects') },
+      { forClass: SCHEMA.CreativeWork, container: getSubContainerUrl(podUrl, 'contributions') },
+      { forClass: SCHEMA.MediaObject, container: getSubContainerUrl(podUrl, 'evidence') },
+      { forClass: SCHEMA.Review, container: getSubContainerUrl(podUrl, 'attestations') },
+      { forClass: SCHEMA.Collection, container: getSubContainerUrl(podUrl, 'portfolios') },
+    ]
+
+    let changed = false
+    for (const reg of registrations) {
+      const alreadyExists = existingThings.some(
+        (t) =>
+          getUrl(t, SOLID.forClass) === reg.forClass &&
+          getUrl(t, SOLID.instanceContainer) === reg.container
+      )
+      if (!alreadyExists) {
+        const regThing = buildThing(createThing({ name: `trace-${generateId().slice(0, 8)}` }))
+          .addUrl(RDF.type, SOLID.TypeRegistration)
+          .addUrl(SOLID.forClass, reg.forClass)
+          .addUrl(SOLID.instanceContainer, reg.container)
+          .build()
+        typeIndexDataset = setThing(typeIndexDataset, regThing)
+        changed = true
+      }
+    }
+
+    if (changed) {
+      await saveSolidDatasetAt(privateTypeIndexUrl, typeIndexDataset, { fetch: session.fetch })
+    }
+  } catch {
+    // Type Index registration is optional / server-dependent; never block Pod setup
+  }
+}
+
+/**
+ * Initializes the TRACE container hierarchy on the user's Pod (404-safe)
+ * and attempts Solid Type Index registration.
  */
 export async function initializeTraceContainer(
   session: Session,
   podUrl: string
 ): Promise<void> {
-  const { fetch } = session
-  const containers: Array<'projects' | 'contributions' | 'evidence' | 'attestations'> = [
-    'projects',
-    'contributions',
-    'evidence',
-    'attestations',
-  ]
-
-  // Ensure root trace/ container exists
   const rootUrl = getTraceContainerUrl(podUrl)
-  try {
-    await getSolidDataset(rootUrl, { fetch })
-  } catch {
-    await createContainerAt(rootUrl, { fetch })
+  await ensureContainer(rootUrl, session.fetch)
+
+  for (const sub of ALL_SUB_CONTAINERS) {
+    await ensureContainer(getSubContainerUrl(podUrl, sub), session.fetch)
   }
 
-  // Ensure each sub-container exists
-  for (const sub of containers) {
-    const subUrl = getSubContainerUrl(podUrl, sub)
-    try {
-      await getSolidDataset(subUrl, { fetch })
-    } catch {
-      await createContainerAt(subUrl, { fetch })
-    }
-  }
+  await registerTraceTypeIndex(session, podUrl)
 }
 
 /**
- * Sets public read access on the portfolio container so shared contributions
- * can be viewed by anyone with the link.
- * Access control is granular — only resources marked as 'public' are exposed.
+ * Sets or revokes public read access on a single Solid resource (WAC & ACP compatible).
  */
-export async function setPublicReadAccess(
+export async function setResourcePublicRead(
   session: Session,
-  resourceUrl: string
+  resourceUrl: string,
+  enabled: boolean
 ): Promise<void> {
+  const cleanUrl = toResourceUrl(resourceUrl)
   await universalAccess.setPublicAccess(
-    resourceUrl,
-    { read: true, write: false, append: false, controlRead: false, controlWrite: false },
+    cleanUrl,
+    {
+      read: enabled,
+      write: false,
+      append: false,
+      controlRead: false,
+      controlWrite: false,
+    },
     { fetch: session.fetch }
   )
+}
+
+/**
+ * Grants or revokes read-only access for a specific Solid WebID on a single resource.
+ */
+export async function setResourceAgentRead(
+  session: Session,
+  resourceUrl: string,
+  agentWebId: string,
+  enabled: boolean
+): Promise<void> {
+  const cleanUrl = toResourceUrl(resourceUrl)
+  await universalAccess.setAgentAccess(
+    cleanUrl,
+    agentWebId,
+    {
+      read: enabled,
+      write: false,
+      append: false,
+      controlRead: false,
+      controlWrite: false,
+    },
+    { fetch: session.fetch }
+  )
+}
+
+/**
+ * Reads current effective public & per-agent read access on a Solid resource.
+ */
+export async function getResourceAccessSummary(
+  session: Session,
+  resourceUrl: string
+): Promise<ResourceAccessSummary> {
+  const cleanUrl = toResourceUrl(resourceUrl)
+  const ownerWebId = session.info.webId
+
+  let isPublicRead = false
+  let agentReadWebIds: string[] = []
+
+  try {
+    const pub = await universalAccess.getPublicAccess(cleanUrl, { fetch: session.fetch })
+    isPublicRead = Boolean(pub?.read)
+  } catch {
+    isPublicRead = false
+  }
+
+  try {
+    const agents = await universalAccess.getAgentAccessAll(cleanUrl, { fetch: session.fetch })
+    if (agents) {
+      agentReadWebIds = Object.entries(agents)
+        .filter(([webId, modes]) => webId !== ownerWebId && Boolean(modes?.read))
+        .map(([webId]) => webId)
+    }
+  } catch {
+    agentReadWebIds = []
+  }
+
+  return { isPublicRead, agentReadWebIds }
+}
+
+/**
+ * Serializes a SolidDataset to RDF Turtle for inspection or export.
+ */
+export async function datasetToTurtle(dataset: SolidDataset): Promise<string> {
+  return solidDatasetAsTurtle(dataset)
 }

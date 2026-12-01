@@ -1,7 +1,11 @@
-// TypeScript type definitions for TRACE
-// All data is stored as Linked Data on the user's Solid Pod.
+// Linked Data TypeScript types for TRACE
+// Every entity maps 1-to-1 to https://schema.org/ types stored as RDF Turtle on Solid Pods.
 
 export type Visibility = 'private' | 'collaborator' | 'shared' | 'public'
+
+export type ProjectStatus = 'Active' | 'Archived'
+
+export type ContributionStatus = 'Draft' | 'Recorded' | 'Archived'
 
 export type ContributionCategory =
   | 'research'
@@ -15,48 +19,96 @@ export type ContributionCategory =
   | 'logistics'
   | 'other'
 
+export type ProjectCategory =
+  | 'course'
+  | 'organization'
+  | 'committee'
+  | 'research'
+  | 'competition'
+  | 'internship'
+  | 'volunteer'
+  | 'personal'
+  | 'other'
+
 export type AttestationResponse = 'confirmed' | 'partially-confirmed' | 'disputed'
+
+export interface SolidProfile {
+  webId: string
+  name: string | null
+  podUrls: string[]
+}
+
+export interface ResourceAccessSummary {
+  isPublicRead: boolean
+  agentReadWebIds: string[]
+}
 
 export interface Project {
   id: string
+  /** Resource URL on the Solid Pod, e.g. https://<pod>/trace/projects/<id>.ttl */
+  uri: string
+  /** Thing URI (#it), e.g. https://<pod>/trace/projects/<id>.ttl#it */
+  thingUri: string
   title: string
-  category: string
+  category: ProjectCategory | string
   description: string
-  startedAt: string          // ISO 8601
-  endedAt?: string           // ISO 8601, optional if ongoing
+  startedAt: string // YYYY-MM-DD
+  endedAt?: string // YYYY-MM-DD, optional if ongoing
   role: string
   organizationName?: string
+  status: ProjectStatus
   visibility: Visibility
-  ownerWebId: string         // Solid WebID of the project owner
-  createdAt: string
-  updatedAt: string
+  ownerWebId: string
+  createdAt: string // ISO 8601 DateTime
+  updatedAt: string // ISO 8601 DateTime
+  schemaVersion: string
 }
 
 export interface Contribution {
   id: string
-  projectId: string
-  contributorWebId: string   // Solid WebID of the contributor
+  /** Resource URL on the Solid Pod, e.g. https://<pod>/trace/contributions/<id>.ttl */
+  uri: string
+  /** Thing URI (#it), e.g. https://<pod>/trace/contributions/<id>.ttl#it */
+  thingUri: string
+  /** Thing URI of the parent Project (#it) */
+  projectUri: string
+  contributorWebId: string
   title: string
   description: string
   category: ContributionCategory
-  startedAt: string          // ISO 8601
-  endedAt?: string           // ISO 8601
+  startedAt: string // YYYY-MM-DD
+  endedAt?: string // YYYY-MM-DD
   outputSummary?: string
-  evidenceReferences: string[]   // URIs pointing to Evidence resources
-  attestationReferences: string[] // URIs pointing to Attestation resources
+  /** Thing URIs (#it) of Evidence resources (schema:hasPart) */
+  evidenceUris: string[]
+  /** Thing URIs (#it) of Attestation resources (schema:review) */
+  attestationUris: string[]
+  status: ContributionStatus
+  visibility: Visibility
   createdAt: string
   updatedAt: string
-  visibility: Visibility
-  schemaVersion: string      // e.g. "1.0"
+  schemaVersion: string
 }
+
+export type EvidenceKind = 'file' | 'link'
 
 export interface Evidence {
   id: string
-  contributionId: string
-  resourceUri?: string       // URI of a resource on a Solid Pod
-  externalUrl?: string       // External URL (GitHub, Figma, etc.)
-  fileName?: string          // For uploaded files
-  mediaType?: string         // MIME type
+  /** Resource URL of the metadata .ttl on Solid Pod */
+  uri: string
+  /** Thing URI (#it) */
+  thingUri: string
+  kind: EvidenceKind
+  /** Thing URI (#it) of parent Contribution */
+  contributionUri: string
+  /** Binary file URL on Solid Pod (schema:contentUrl on MediaObject) */
+  resourceUri?: string
+  /** External URL (schema:url on DigitalDocument) */
+  externalUrl?: string
+  /** File name or human-readable label (schema:name) */
+  name: string
+  /** MIME type (schema:encodingFormat) */
+  mediaType?: string
   description: string
   uploadedAt: string
   visibility: Visibility
@@ -64,11 +116,40 @@ export interface Evidence {
 
 export interface Attestation {
   id: string
-  contributionUri: string    // URI of the Contribution being attested
-  attesterWebId: string      // Solid WebID of the attester
+  /** Resource URL on the attester's Solid Pod */
+  uri: string
+  /** Thing URI (#it) */
+  thingUri: string
+  /** Thing URI (#it) of the Contribution being reviewed (schema:itemReviewed) */
+  contributionUri: string
+  /** Solid WebID of the collaborator (schema:author) */
+  attesterWebId: string
+  /** Optional resolved display name of the attester */
+  attesterName?: string
   response: AttestationResponse
-  scopeDescription: string   // What aspect of the contribution the attester can confirm
+  /** What aspect/scope of the contribution is being confirmed (schema:reviewAspect) */
+  scopeDescription: string
+  /** Optional comment from collaborator (schema:reviewBody) */
   comment?: string
   createdAt: string
-  schemaVersion: string      // e.g. "1.0"
+  schemaVersion: string
 }
+
+export interface Portfolio {
+  id: string
+  /** Resource URL on Solid Pod, e.g. https://<pod>/trace/portfolios/<id>.ttl */
+  uri: string
+  /** Thing URI (#it) */
+  thingUri: string
+  title: string
+  description: string
+  ownerWebId: string
+  /** Thing URIs (#it) of selected Contributions (schema:hasPart) */
+  contributionUris: string[]
+  visibility: Visibility
+  createdAt: string
+  updatedAt: string
+  schemaVersion: string
+}
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'

@@ -147,36 +147,41 @@ PBSE-Trace/
 
 ---
 
-## 🔗 Solid Pod Setup
+## 🔗 Solid Pod & Schema.org Architecture
 
-TRACE uses the [Solid Protocol](https://solidproject.org) to store your data. Here's how it works:
+TRACE uses the [Solid Protocol](https://solidproject.org) with **100% standard [`https://schema.org/`](https://schema.org/) RDF Turtle** resources (1 `.ttl` file per entity for granular WAC/ACP access control):
 
-1. **Create a Pod** at a provider of your choice (e.g., [solidcommunity.net](https://solidcommunity.net/register))
-2. **Connect your Pod** in TRACE via the Settings page — you'll be redirected to your provider to log in
-3. **TRACE initializes** a `/trace/` container on your Pod with sub-containers for projects, contributions, evidence, and attestations
-4. **All reads/writes** go directly from your browser to your Pod — TRACE has no backend server
+1. **Create a Pod** at a provider of your choice (e.g., [solidcommunity.net](https://solidcommunity.net/register), [solidweb.org](https://solidweb.org)) or run a local Community Solid Server for testing:
+   ```bash
+   npx @solid/community-server -p 3000
+   ```
+2. **Connect your Pod** in TRACE via `/settings` — TRACE discovers your Pod root (`pim:storage`), reads your WebID profile name, and initializes `/trace/` containers (+ best-effort `solid:privateTypeIndex` registration).
+3. **All reads/writes & ACLs** run directly from your browser to your Solid Pod — TRACE has no backend server.
 
-Your data is stored at:
-```
+Your data is stored as 100% Schema.org RDF Turtle at:
+```text
 <your-pod>/trace/
-  projects/
-  contributions/
-  evidence/
-  attestations/
+  projects/<id>.ttl          # schema:Project + schema:OrganizationRole + schema:DigitalDocument
+  contributions/<id>.ttl     # schema:CreativeWork
+  evidence/<id>.ttl          # schema:MediaObject (files) | schema:DigitalDocument (links)
+  evidence/files/<id>-<name> # Uploaded binary evidence files
+  attestations/<id>.ttl      # schema:Review + schema:Rating (written on attester's own Pod)
+  portfolios/<id>.ttl        # schema:Collection (shareable via /view?uri=...)
 ```
 
 ---
 
-## 🗺️ MVP Features (Planned)
+## 🗺️ MVP Features
 
-- [x] Project scaffold & design system
-- [x] Solid Pod authentication (login / logout / session restore)
-- [ ] Create & manage Projects
-- [ ] Log Contributions with metadata
-- [ ] Attach Evidence (URLs & Pod resources)
-- [ ] Request & receive Attestations
-- [ ] Public Portfolio page (shareable link)
-- [ ] Visibility controls per contribution
+- [x] Project scaffold, design system & AppShell navigation
+- [x] Solid Pod authentication, `pim:storage` Pod discovery, profile read & Type Index registration
+- [x] 100% `https://schema.org/` RDF Turtle serialization + JSON-LD inspection & export
+- [x] Create, view, archive & manage Projects (`schema:Project`)
+- [x] Log & manage Contributions (`schema:CreativeWork`)
+- [x] Attach Evidence — external URLs (`schema:DigitalDocument`) & Pod file uploads (`schema:MediaObject`)
+- [x] Cross-Pod Peer Attestation — attester-owned `schema:Review` + granular collaborator ACL grant/revoke
+- [x] Curated Portfolio builder (`schema:Collection`) + Public Read-Only Viewer (`/view?uri=...`)
+- [x] Granular per-resource Solid ACL visibility controls (`universalAccess`)
 
 ---
 
