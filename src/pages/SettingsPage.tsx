@@ -25,13 +25,15 @@ import {
   setResourcePublicRead,
 } from '@/lib/solid'
 import { auditPodAccess, type AuditedResource } from '@/services/accessAuditService'
-import { fallbackNameFromWebId } from '@/lib/utils'
+import { fallbackNameFromWebId, isSafeInternalPath } from '@/lib/utils'
 
 const IDP_PRESETS = [
   { label: 'solidcommunity.net', url: 'https://solidcommunity.net' },
   { label: 'solidweb.org', url: 'https://solidweb.org' },
   { label: 'inrupt.net', url: 'https://login.inrupt.com' },
-  { label: 'Local CSS (:3000)', url: 'http://localhost:3000' },
+  ...(import.meta.env.DEV
+    ? [{ label: 'Local CSS (:3000)', url: 'http://localhost:3000' }]
+    : []),
 ]
 
 export default function SettingsPage() {
@@ -57,9 +59,11 @@ export default function SettingsPage() {
   useEffect(() => {
     if (isLoggedIn && podReady) {
       const returnTo = window.sessionStorage.getItem(POST_LOGIN_PATH_KEY)
-      if (returnTo && returnTo.startsWith('/') && returnTo !== '/settings') {
+      if (returnTo) {
         window.sessionStorage.removeItem(POST_LOGIN_PATH_KEY)
-        navigate(returnTo, { replace: true })
+        if (isSafeInternalPath(returnTo) && returnTo !== '/settings') {
+          navigate(returnTo, { replace: true })
+        }
       }
     }
   }, [isLoggedIn, podReady, navigate])

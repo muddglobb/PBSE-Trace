@@ -17,7 +17,7 @@ import {
 } from '@/services/portfolioService'
 import { portfolioToJsonLd } from '@/lib/jsonld'
 import { describeSolidError } from '@/lib/solid'
-import { formatDate, formatDateRange } from '@/lib/utils'
+import { formatDate, formatDateRange, isSafeHttpUrl } from '@/lib/utils'
 
 /**
  * Unauthenticated Public Portfolio Reader (/view?uri=<encodedPodPortfolioUri>)
@@ -133,14 +133,16 @@ export default function PublicPortfolioPage() {
               <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                 <span>{t("Kontributor: ", "Contributor: ")}<strong className="text-ink">{data.ownerName}</strong>
                 </span>
-                <a
-                  href={data.portfolio.uri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono text-primary hover:underline inline-flex items-center gap-1 break-all"
-                >{t("Sumber Pod (.ttl) ", "Pod source (.ttl) ")}
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                {isSafeHttpUrl(data.portfolio.uri) && (
+                  <a
+                    href={data.portfolio.uri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-primary hover:underline inline-flex items-center gap-1 break-all"
+                  >{t("Sumber Pod (.ttl) ", "Pod source (.ttl) ")}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </section>
             <section className="space-y-5">

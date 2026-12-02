@@ -133,6 +133,34 @@ export function extractHostname(url: string): string {
 }
 
 /**
+ * Verifies that a URL uses an explicit http: or https: scheme before rendering
+ * external hrefs from untrusted cross-Pod RDF resources.
+ */
+export function isSafeHttpUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Verifies that a post-login return path is a clean same-origin route path
+ * and rejects protocol-relative, backslash, or control-character open redirects.
+ */
+export function isSafeInternalPath(path: string | null | undefined): boolean {
+  if (!path) return false
+  return (
+    path.startsWith('/') &&
+    !path.startsWith('//') &&
+    !path.includes('\\') &&
+    !/[\r\n\t]/.test(path)
+  )
+}
+
+/**
  * Formats byte count into a human-readable file size.
  */
 export function formatFileSize(bytes: number): string {

@@ -2,7 +2,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { translateMessage } from '@/lib/uiMessages'
 import { useState } from 'react'
 import { Download, ExternalLink, FileText, Link2, Loader2, Trash2 } from 'lucide-react'
-import { extractHostname, formatDate } from '@/lib/utils'
+import { extractHostname, formatDate, isSafeHttpUrl } from '@/lib/utils'
 import { VisibilityBadge } from '@/components/ui/StatusBadge'
 import { fetchEvidenceBlobUrl } from '@/services/evidenceService'
 import type { Evidence } from '@/types'
@@ -74,15 +74,21 @@ export function EvidenceCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
         <div className="flex items-center gap-2">
-          {evidence.kind === 'link' && evidence.externalUrl ? (
-            <a
-              href={evidence.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >{t("Buka di ", "Open on ")}{extractHostname(evidence.externalUrl)}
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+          {evidence.kind === 'link' ? (
+            evidence.externalUrl && isSafeHttpUrl(evidence.externalUrl) ? (
+              <a
+                href={evidence.externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >{t("Buka di ", "Open on ")}{extractHostname(evidence.externalUrl)}
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ) : (
+              <span className="text-xs text-muted">
+                {t("Tautan eksternal tidak valid", "Invalid external link")}
+              </span>
+            )
           ) : (
             <button
               type="button"

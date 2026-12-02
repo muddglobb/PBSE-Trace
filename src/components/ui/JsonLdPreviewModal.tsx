@@ -1,6 +1,7 @@
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Code2, Copy, ExternalLink, X } from 'lucide-react'
+import { isSafeHttpUrl } from '@/lib/utils'
 
 interface JsonLdPreviewModalProps {
   isOpen: boolean
@@ -80,9 +81,13 @@ function JsonLdDialog({ onClose, title, resourceUri, jsonLd }: Omit<JsonLdPrevie
 
         <div className="flex flex-col gap-2 overflow-y-auto border-b border-border bg-surface-subtle px-4 py-3 sm:px-6">
           <p className="text-xs font-semibold text-muted">{t("Sumber Solid Pod", "Solid Pod source")}</p>
-          <a href={resourceUri} target="_blank" rel="noopener noreferrer" className="break-all font-mono text-xs text-primary underline">
-            {resourceUri}
-          </a>
+          {isSafeHttpUrl(resourceUri) ? (
+            <a href={resourceUri} target="_blank" rel="noopener noreferrer" className="break-all font-mono text-xs text-primary underline">
+              {resourceUri}
+            </a>
+          ) : (
+            <span className="break-all font-mono text-xs text-ink-soft">{resourceUri}</span>
+          )}
         </div>
 
         <pre

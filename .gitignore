@@ -13,6 +13,9 @@ dist-ssr
 *.local
 *.tsbuildinfo
 solid-local-data/
+.vercel
+.omo/
+output/
 
 # Editor directories and files
 .vscode/*

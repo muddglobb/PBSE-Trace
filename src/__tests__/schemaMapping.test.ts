@@ -24,6 +24,7 @@ import {
   projectInputSchema,
   webIdSchema,
 } from '@/lib/validation'
+import { isSafeHttpUrl, isSafeInternalPath } from '@/lib/utils'
 import type { Attestation, Contribution, Evidence, Portfolio, Project } from '@/types'
 
 /**
@@ -285,5 +286,36 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
 
     expect(webIdSchema.safeParse('https://nara.solidcommunity.net/profile/card#me').success).toBe(true)
     expect(webIdSchema.safeParse('bukan-webid').success).toBe(false)
+  })
+
+  it('rejects unsafe external URL schemes and open-redirect return paths', () => {
+    expect(isSafeHttpUrl('https://solidcommunity.net')).toBe(true)
+    expect(isSafeHttpUrl('http://localhost:3000')).toBe(true)
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
+
+    const maliciousEvidence: Evidence = {
+      id: 'ev-xss',
+      uri: 'https://evil.pod.example/trace/evidence/ev-xss.ttl',
+      thingUri: 'https://evil.pod.example/trace/evidence/ev-xss.ttl#it',
+      kind: 'link',
+      contributionUri: 'https://evil.pod.example/trace/contributions/c1.ttl#it',
+      externalUrl: 'javascript:alert(document.domain)',
+      name: 'Malicious Link',
+      description: 'Crafted outside TRACE UI',
+      uploadedAt: '2026-08-12T10:10:00.000Z',
+      visibility: 'public',
+    }
+    const parsedMalicious = datasetToEvidence(
+      evidenceToDataset(maliciousEvidence),
+      maliciousEvidence.uri
+    )
+    expect(parsedMalicious?.externalUrl).toBeUndefined()
+
+    expect(isSafeInternalPath('/projects/join?uri=https%3A%2F%2Fpod.example')).toBe(true)
+    expect(isSafeInternalPath('//evil.example')).toBe(false)
+    expect(isSafeInternalPath('/\\evil.example')).toBe(false)
+    expect(isSafeInternalPath('/\tevil.example')).toBe(false)
+    expect(isSafeInternalPath('https://evil.example')).toBe(false)
   })
 })

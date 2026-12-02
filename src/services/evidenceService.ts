@@ -39,6 +39,7 @@ import {
 import {
   formatFileSize,
   generateId,
+  isSafeHttpUrl,
   sanitizeFileName,
   toResourceUrl,
   toThingUrl,
@@ -144,7 +145,8 @@ export function datasetToEvidence(
 
   const types = getUrlAll(itThing, RDF.type)
   const contentUrl = getUrl(itThing, SCHEMA.contentUrl)
-  const externalUrl = getUrl(itThing, SCHEMA.url)
+  const rawExternalUrl = getUrl(itThing, SCHEMA.url)
+  const externalUrl = rawExternalUrl && isSafeHttpUrl(rawExternalUrl) ? rawExternalUrl : null
   const isMedia = types.includes(SCHEMA.MediaObject) || Boolean(contentUrl)
 
   const audienceUrl = getUrl(itThing, SCHEMA.audience)
