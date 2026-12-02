@@ -1,3 +1,5 @@
+import { categoryLabel } from '@/lib/categoryLabels'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -31,6 +33,7 @@ import type { Project } from '@/types'
  * inside their own Solid Pod.
  */
 export default function JoinProjectPage() {
+  const { t, locale, language } = useLanguage()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { session, podUrl, webId, isLoggedIn, podReady } = useSolidAuth()
@@ -132,33 +135,28 @@ export default function JoinProjectPage() {
           to="/projects"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali ke Proyek
+          <ArrowLeft className="w-4 h-4" />{t("Kembali ke proyek", "Back to projects")}
         </Link>
       </div>
 
       <div className="max-w-2xl space-y-6">
-        <div>
-          <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">
-            Gabung ke Proyek Bersama
+        <div className="trace-page-heading">
+          <h1 className="trace-title">{t("Gabung ke proyek", "Join a shared project")}
           </h1>
-          <p className="text-muted text-sm mt-1">
-            Tempel tautan/URI proyek dari rekan tim. TRACE akan menautkannya ke Solid Pod kamu menggunakan{' '}
-            <code className="text-ink">schema:sameAs</code> agar seluruh kontribusi tim mengacu ke proyek yang sama.
+          <p className="text-muted text-sm mt-1">{t('Tempel tautan undangan atau URI proyek dari rekan. TRACE menautkan salinan di Pod Anda ke proyek yang sama.', 'Paste an invitation link or a project URI from your teammate. TRACE links the copy in your Pod to the original project.')}
           </p>
         </div>
 
         {!isLoggedIn || !podReady ? (
           <PodConnectPrompt
-            title="Hubungkan Solid Pod kamu untuk bergabung ke proyek"
-            description="Setelah masuk dengan Solid Pod milikmu, kamu akan otomatis kembali ke halaman undangan proyek ini."
+            title={t("Hubungkan Solid Pod untuk bergabung", "Connect your Solid Pod to join the project")}
+            description={t("Anda akan kembali ke undangan ini setelah menghubungkan Pod.", "You’ll return to this invitation after you connect.")}
           />
         ) : (
           <div className="space-y-5">
             {/* URI Lookup Form */}
             <form onSubmit={handleLookup} className="card p-5 space-y-3">
-              <label htmlFor="join-proj-uri" className="block text-xs font-semibold text-ink">
-                Link Undangan atau URI Resource Proyek (<code className="text-xs">.ttl</code>)
+              <label htmlFor="join-proj-uri" className="block text-xs font-semibold text-ink">{t("Tautan undangan atau URI proyek (", "Invitation link or project URI (")}<code className="text-xs">.ttl</code>)
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -179,8 +177,7 @@ export default function JoinProjectPage() {
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Search className="w-4 h-4" />
-                  )}
-                  Muat Proyek
+                  )}{t("Muat proyek", "Load project")}
                 </button>
               </div>
             </form>
@@ -195,13 +192,12 @@ export default function JoinProjectPage() {
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-semibold uppercase tracking-wide text-primary">
-                      {sourceProject.category}
+                      {categoryLabel(sourceProject.category, language)}
                     </span>
-                    <h2 className="font-manrope font-bold text-xl text-ink">
+                    <h2 className="font-bold text-xl text-ink">
                       {sourceProject.title}
                     </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      Pemilik: <strong className="text-ink">{ownerName}</strong>
+                    <p className="text-xs text-muted mt-0.5">{t("Pemilik: ", "Owner: ")}<strong className="text-ink">{ownerName}</strong>
                       {sourceProject.organizationName ? ` • ${sourceProject.organizationName}` : ''}
                     </p>
                   </div>
@@ -212,32 +208,29 @@ export default function JoinProjectPage() {
                 <div className="flex flex-wrap gap-4 text-xs text-muted pt-3 border-t border-border">
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-primary" />
-                    {formatDateRange(sourceProject.startedAt, sourceProject.endedAt)}
+                    {formatDateRange(sourceProject.startedAt, sourceProject.endedAt, locale)}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-primary" />
-                    {sourceProject.members.length + 1} anggota tercatat
+                    {sourceProject.members.length + 1}{' '}{t('anggota tercatat', sourceProject.members.length === 0 ? 'listed member' : 'listed members')}
                   </span>
                 </div>
 
                 {alreadyJoinedProject ? (
                   <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-sm font-semibold text-[#145E55]">
-                      <CheckCircle2 className="w-5 h-5 shrink-0" />
-                      Kamu sudah tergabung di proyek ini ({alreadyJoinedProject.role}).
+                      <CheckCircle2 className="w-5 h-5 shrink-0" />{t("Anda sudah bergabung dengan proyek ini (", "You’ve already joined this project (")}{alreadyJoinedProject.role}).
                     </div>
                     <Link
                       to={`/projects/detail?uri=${encodeURIComponent(alreadyJoinedProject.uri)}`}
                       className="btn-primary text-xs py-2 px-4"
-                    >
-                      Buka Proyek →
+                    >{t("Buka proyek", "Open project")}
                     </Link>
                   </div>
                 ) : (
                   <form onSubmit={handleJoin} className="space-y-4 pt-3 border-t border-border">
                     <div>
-                      <label htmlFor="join-role" className="block text-xs font-semibold text-ink mb-1.5">
-                        Peran kamu di proyek ini (wajib)
+                      <label htmlFor="join-role" className="block text-xs font-semibold text-ink mb-1.5">{t("Peran Anda (wajib)", "Your role in this project (required)")}
                       </label>
                       <input
                         id="join-role"
@@ -245,13 +238,12 @@ export default function JoinProjectPage() {
                         required
                         value={myRole}
                         onChange={(e) => setMyRole(e.target.value)}
-                        placeholder="Contoh: Backend Developer / Divisi Dokumentasi / Peneliti"
+                        placeholder={t("Contoh: Pengembang backend, dokumentasi, peneliti", "Example: Backend developer, documentation lead, researcher")}
                         className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                       />
                     </div>
 
-                    <p className="text-xs text-muted">
-                      Kontribusi yang kamu catat nanti tetap tersimpan di <strong>Solid Pod milikmu sendiri</strong> dan terhubung ke proyek ini melalui <code className="text-ink">schema:sameAs</code>.
+                    <p className="text-xs text-muted">{t("Kontribusi Anda tersimpan di ", "Your contributions are stored in ")}<strong>{t("Solid Pod Anda", "your own Solid Pod")}</strong>{t(" dan ditautkan ke proyek ini melalui ", " and linked to this project through ")}<code className="text-ink">schema:sameAs</code>.
                     </p>
 
                     <button
@@ -264,7 +256,7 @@ export default function JoinProjectPage() {
                       ) : (
                         <UserPlus className="w-4 h-4" />
                       )}
-                      {joining ? 'Menyimpan ke Pod kamu…' : 'Gabung Proyek Ini'}
+                      {joining ? t("Menyimpan ke Pod Anda…", "Saving to your Pod…") : t("Gabung ke proyek", "Join project")}
                     </button>
                   </form>
                 )}

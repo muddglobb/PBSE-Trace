@@ -1,214 +1,109 @@
 import { Link } from 'react-router-dom'
-import {
-  ArrowRight,
-  CheckCircle2,
-  FileText,
-  FolderOpen,
-  Loader2,
-  Paperclip,
-  Plus,
-} from 'lucide-react'
+import { ArrowRight, FileText, Loader2, Paperclip, Plus } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
-import {
-  AttestationStatusBadge,
-  EvidenceCountBadge,
-  VisibilityBadge,
-} from '@/components/ui/StatusBadge'
+import { EvidenceCountBadge, LinkedReviewBadge, VisibilityBadge } from '@/components/ui/StatusBadge'
 import { ErrorBanner, PodConnectPrompt } from '@/components/ui/PodConnectPrompt'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { useProjects } from '@/hooks/useProjects'
 import { useContributions } from '@/hooks/useContributions'
+import { categoryLabel } from '@/lib/categoryLabels'
 import { fallbackNameFromWebId, formatDateRange } from '@/lib/utils'
 
 export default function DashboardPage() {
+  const { t, language, locale } = useLanguage()
   const { isLoggedIn, podReady, profileName, webId } = useSolidAuth()
-  const { projects, loading: loadingProjects, error: projError, refresh: refreshProjects } = useProjects()
-  const {
-    contributions,
-    loading: loadingContribs,
-    error: contribError,
-    refresh: refreshContribs,
-  } = useContributions()
-
+  const { projects, loading: loadingProjects, error: projectError, refresh: refreshProjects } = useProjects()
+  const { contributions, loading: loadingContributions, error: contributionError, refresh: refreshContributions } = useContributions()
+  const ready = isLoggedIn && podReady
+  const loading = loadingProjects || loadingContributions
+  const error = projectError || contributionError
   const displayName = profileName || fallbackNameFromWebId(webId)
-  const activeProjects = projects.filter((p) => p.status === 'Active')
-  const projectMap = new Map(projects.map((p) => [p.thingUri, p]))
-
-  const withEvidenceCount = contributions.filter((c) => c.evidenceUris.length > 0).length
-  const withAttestationCount = contributions.filter((c) => c.attestationUris.length > 0).length
-  const recentContributions = contributions.slice(0, 5)
-  const isLoadingData = loadingProjects || loadingContribs
+  const projectTitles = new Map(projects.map((project) => [project.thingUri, project.title]))
+  const withoutEvidence = contributions.filter((item) => item.evidenceUris.length === 0)
+  const stats = [
+    { to: '/projects', label: t('Proyek aktif', 'Active projects'), value: projects.filter((item) => item.status === 'Active').length },
+    { to: '/contributions', label: t('Kontribusi tercatat', 'Recorded contributions'), value: contributions.length },
+    { to: '/contributions', label: t('Kontribusi dengan bukti', 'Contributions with evidence'), value: contributions.length - withoutEvidence.length },
+    { to: '/contributions', label: t('Kontribusi dengan konfirmasi tertaut', 'Contributions with linked reviews'), value: contributions.filter((item) => item.attestationUris.length > 0).length },
+  ]
 
   return (
     <AppShell>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">
-            {isLoggedIn ? `Halo, ${displayName}` : 'Selamat datang di TRACE'}
-          </h1>
-          <p className="text-muted text-sm mt-1">
-            Catat kontribusi nyatamu, simpan buktinya di Solid Pod, dan bagikan secara selektif.
-          </p>
-        </div>
-        {isLoggedIn && podReady && (
-          <Link
-            to="/contributions?new=1"
-            className="btn-primary inline-flex items-center gap-2 text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Catat Kontribusi
-          </Link>
-        )}
-      </div>
+      <header className="trace-page-heading">
+        <h1 className="trace-title">{t('Ringkasan', 'Overview')}</h1>
+        <p className="text-muted">{ready ? displayName : t('Hubungkan Solid Pod untuk membuka catatan Anda.', 'Connect your Solid Pod to access your records.')}</p>
+        {ready && <Link to="/contributions?new=1" className="btn-primary mt-4 inline-flex items-center gap-2 text-sm md:hidden">
+          <Plus size={17} aria-hidden="true" /> {t('Catat kontribusi', 'Record contribution')}
+        </Link>}
+      </header>
 
-      {!isLoggedIn || !podReady ? (
-        <PodConnectPrompt />
-      ) : (
-        <div className="space-y-6">
-          {(projError || contribError) && (
-            <ErrorBanner
-              message={projError || contribError || 'Gagal memuat data dari Pod.'}
-              onRetry={() => {
-                void refreshProjects()
-                void refreshContribs()
-              }}
-            />
-          )}
+      {!ready ? <PodConnectPrompt /> : (
+        <div className="grid gap-8">
+          {error && <ErrorBanner message={error} onRetry={() => {
+            void refreshProjects()
+            void refreshContributions()
+          }} />}
 
-          {/* Summary Stat Cards (No vanity scores) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Link to="/projects" className="card p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
-              <div className="w-12 h-12 rounded-xl bg-lavender text-primary flex items-center justify-center shrink-0">
-                <FolderOpen className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-2xl font-manrope font-extrabold text-ink">
-                  {isLoadingData ? '…' : activeProjects.length}
-                </p>
-                <p className="text-muted text-sm">Proyek Aktif</p>
-              </div>
-            </Link>
-
-            <Link to="/contributions" className="card p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
-              <div className="w-12 h-12 rounded-xl bg-sky text-teal flex items-center justify-center shrink-0">
-                <FileText className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-2xl font-manrope font-extrabold text-ink">
-                  {isLoadingData ? '…' : contributions.length}
-                </p>
-                <p className="text-muted text-sm">
-                  Kontribusi ({withEvidenceCount} dengan bukti)
-                </p>
-              </div>
-            </Link>
-
-            <Link to="/contributions" className="card p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
-              <div className="w-12 h-12 rounded-xl bg-[#DDF5EF] text-[#145E55] flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-2xl font-manrope font-extrabold text-ink">
-                  {isLoadingData ? '…' : withAttestationCount}
-                </p>
-                <p className="text-muted text-sm">Memiliki Konfirmasi Rekan</p>
-              </div>
-            </Link>
+          <div className="overview-metrics">
+            {stats.map(({ to, label, value }) => (
+              <Link key={label} to={to}>
+                <span>{label}</span>
+                <strong>{loading || error ? '—' : new Intl.NumberFormat(locale).format(value)}</strong>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            ))}
           </div>
 
-          {/* Recent Contributions */}
-          <section className="card p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h2 className="font-manrope font-bold text-lg text-ink">Kontribusi Terbaru</h2>
-                <p className="text-xs text-muted">
-                  Tersimpan sebagai <code className="text-ink">schema:CreativeWork</code> di Solid Pod kamu.
-                </p>
-              </div>
-              {contributions.length > 0 && (
-                <Link
-                  to="/contributions"
-                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                >
-                  Lihat semua
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              )}
-            </div>
-
-            {isLoadingData ? (
-              <div className="py-10 text-center text-muted text-sm flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                Memuat data dari Solid Pod…
-              </div>
-            ) : recentContributions.length === 0 ? (
-              <div className="py-10 text-center">
-                <FileText className="w-11 h-11 text-border mx-auto mb-3" />
-                <h3 className="font-manrope font-semibold text-ink-soft text-base mb-1">
-                  Belum ada catatan kontribusi
-                </h3>
-                <p className="text-muted text-sm max-w-md mx-auto mb-5">
-                  Mulai dari membuat proyek pertamamu, lalu catat pekerjaan konkret yang kamu kerjakan beserta buktinya.
-                </p>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <Link to="/projects?new=1" className="btn-secondary text-sm py-2 px-4">
-                    Buat Proyek
-                  </Link>
-                  <Link to="/contributions?new=1" className="btn-primary text-sm py-2 px-4">
-                    Catat Kontribusi
-                  </Link>
+          <section className="overview-activity" aria-labelledby="recent-title">
+            <header>
+              <h2 id="recent-title">{t('Kontribusi terbaru', 'Recent contributions')}</h2>
+              {contributions.length > 0 && <Link to="/contributions">{t('Lihat semua', 'View all')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+            </header>
+            {loading ? (
+              <p className="flex items-center gap-2 py-7 text-sm text-muted" role="status"><Loader2 size={17} className="animate-spin" aria-hidden="true" />{t('Memuat catatan…', 'Loading records…')}</p>
+            ) : contributions.length === 0 ? (
+              !error && <div className="overview-empty">
+                <FileText size={22} aria-hidden="true" />
+                <div>
+                  <h3>{t('Belum ada kontribusi', 'No contributions yet')}</h3>
+                  <p>{projects.length > 0
+                    ? t('Pilih proyek dan catat pekerjaan yang sudah Anda lakukan.', 'Choose a project and record the work you completed.')
+                    : t('Buat proyek untuk mengelompokkan kontribusi dan bukti Anda.', 'Create a project to organise contributions and evidence.')}</p>
                 </div>
+                <Link className="btn-primary" to={projects.length > 0 ? '/contributions?new=1' : '/projects?new=1'}>
+                  {projects.length > 0 ? t('Catat kontribusi', 'Record contribution') : t('Buat proyek', 'Create project')}
+                </Link>
               </div>
             ) : (
-              <div className="divide-y divide-border">
-                {recentContributions.map((c) => {
-                  const project = projectMap.get(c.projectUri)
-                  return (
-                    <Link
-                      key={c.uri}
-                      to={`/contributions/detail?uri=${encodeURIComponent(c.uri)}`}
-                      className="block py-4 first:pt-0 last:pb-0 hover:bg-surface-subtle/60 -mx-3 px-3 rounded-xl transition-colors"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                        <h3 className="font-manrope font-semibold text-base text-ink">
-                          {c.title}
-                        </h3>
-                        <span className="text-xs text-muted">
-                          {formatDateRange(c.startedAt, c.endedAt)}
-                        </span>
+              <ul>
+                {contributions.slice(0, 5).map((item) => (
+                  <li key={item.uri}>
+                    <Link className="overview-entry" to={`/contributions/detail?uri=${encodeURIComponent(item.uri)}`}>
+                      <div className="min-w-0">
+                        <p className="text-sm text-muted">{projectTitles.get(item.projectUri) ?? t('Proyek', 'Project')} · {categoryLabel(item.category, language)}</p>
+                        <h3 className="break-words">{item.title}</h3>
+                        <p className="text-sm text-ink-soft line-clamp-2">{item.description}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <EvidenceCountBadge count={item.evidenceUris.length} />
+                          <LinkedReviewBadge count={item.attestationUris.length} />
+                          <VisibilityBadge visibility={item.visibility} />
+                        </div>
                       </div>
-                      <p className="text-xs font-medium text-primary mb-1.5">
-                        {project ? project.title : 'Proyek'} • {c.category}
-                      </p>
-                      <p className="text-sm text-ink-soft line-clamp-2 mb-3">{c.description}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <EvidenceCountBadge count={c.evidenceUris.length} />
-                        <AttestationStatusBadge
-                          response={c.attestationUris.length > 0 ? 'confirmed' : 'none'}
-                          count={c.attestationUris.length}
-                        />
-                        <VisibilityBadge visibility={c.visibility} />
-                      </div>
+                      <span className="text-xs text-muted">{formatDateRange(item.startedAt, item.endedAt, locale)}</span>
                     </Link>
-                  )
-                })}
-              </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
-          {/* Helpful Next Step Prompt */}
-          {contributions.some((c) => c.evidenceUris.length === 0) && (
-            <div className="rounded-xl bg-lavender/60 border border-primary/20 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Paperclip className="w-5 h-5 text-primary shrink-0" />
-                <p className="text-sm text-ink">
-                  Ada kontribusi yang belum dilampiri bukti. Tambahkan link atau file agar catatanmu lebih kuat.
-                </p>
-              </div>
-              <Link to="/contributions" className="text-xs font-semibold text-primary hover:underline">
-                Lengkapi sekarang →
-              </Link>
-            </div>
+          {withoutEvidence.length > 0 && (
+            <Link className="overview-evidence" to={`/contributions/detail?uri=${encodeURIComponent(withoutEvidence[0].uri)}`}>
+              <Paperclip size={20} aria-hidden="true" />
+              <span>{t('Tambahkan bukti untuk', 'Add evidence for')} <strong>{withoutEvidence[0].title}</strong></span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
           )}
         </div>
       )}

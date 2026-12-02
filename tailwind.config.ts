@@ -14,6 +14,7 @@ const config: Config = {
         },
         teal: '#087F78',
         coral: '#D96C5F',
+        'danger-ink': 'var(--color-danger-ink)',
         sun: '#F4C95D',
         lavender: '#EAE7FF',
         sky: '#DFF3FF',
@@ -26,8 +27,7 @@ const config: Config = {
         'surface-subtle': '#F0F1F8',
       },
       fontFamily: {
-        manrope: ['Manrope', 'sans-serif'],
-        inter: ['Inter', 'sans-serif'],
+        sans: ['var(--font-sans)'],
       },
     },
   },

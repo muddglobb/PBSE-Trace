@@ -1,3 +1,6 @@
+import { categoryLabel } from '@/lib/categoryLabels'
+import { translateMessage, type UiMessage } from '@/lib/uiMessages'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -60,6 +63,7 @@ import type {
 } from '@/types'
 
 export default function ContributionDetailPage() {
+  const { t, locale, language } = useLanguage()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const uri = searchParams.get('uri') || ''
@@ -73,7 +77,7 @@ export default function ContributionDetailPage() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const [actionMessage, setActionMessage] = useState<UiMessage | null>(null)
   const [showJsonLd, setShowJsonLd] = useState(false)
 
   // Evidence form state
@@ -206,7 +210,7 @@ export default function ContributionDetailPage() {
 
   const handleDeleteEvidence = async (ev: Evidence) => {
     if (!contribution) return
-    if (!window.confirm(`Hapus bukti "${ev.name}" dari Solid Pod?`)) return
+    if (!window.confirm(t(`Hapus bukti "${ev.name}" dari Solid Pod?`, `Delete evidence "${ev.name}" from Solid Pod?`))) return
     try {
       const updated = await deleteEvidence(session, contribution, ev)
       setContribution(updated)
@@ -223,8 +227,8 @@ export default function ContributionDetailPage() {
       setEvidences((prev) => prev.map((item) => (item.uri === updated.uri ? updated : item)))
       setActionMessage(
         updated.visibility === 'public'
-          ? `Bukti "${updated.name}" sekarang dapat dibaca publik.`
-          : `Bukti "${updated.name}" dikembalikan ke privat.`
+          ? [`Bukti "${updated.name}" sekarang dapat dibaca publik.`, `Evidence "${updated.name}" can now be read publicly.`]
+          : [`Akses publik untuk bukti "${updated.name}" dicabut.`, `Public access to "${updated.name}" was revoked.`]
       )
     } catch (err) {
       setError(describeSolidError(err, 'Gagal mengubah izin akses bukti di Pod.'))
@@ -263,7 +267,7 @@ export default function ContributionDetailPage() {
       await revokeCollaboratorAttestationAccess(session, agentWebId, contribution, evidences)
       const acl = await getResourceAccessSummary(session, contribution.uri).catch(() => null)
       setAccessSummary(acl)
-      setActionMessage(`Akses baca untuk ${agentWebId} telah dicabut di Solid Pod.`)
+      setActionMessage([`Akses baca untuk ${agentWebId} telah dicabut di Solid Pod.`, `Read access for ${agentWebId} was revoked.`])
     } catch (err) {
       setError(describeSolidError(err, 'Gagal mencabut akses kolaborator.'))
     }
@@ -318,7 +322,7 @@ export default function ContributionDetailPage() {
     if (!contribution) return
     if (
       !window.confirm(
-        `Hapus permanen kontribusi "${contribution.title}" dari Solid Pod? Referensi bukti dan attestasi pada kontribusi ini akan dilepas.`
+        t(`Hapus permanen kontribusi "${contribution.title}" dari Solid Pod? Tautan bukti dan konfirmasi pada catatan ini akan dilepas.`, `Permanently delete "${contribution.title}" from Solid Pod? Its links to evidence and reviews will be removed.`)
       )
     ) {
       return
@@ -335,13 +339,12 @@ export default function ContributionDetailPage() {
 
   return (
     <AppShell>
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/contributions"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali ke Kontribusi
+          <ArrowLeft className="w-4 h-4" />{t("Kembali ke kontribusi", "Back to contributions")}
         </Link>
         {contribution && (
           <button
@@ -349,8 +352,7 @@ export default function ContributionDetailPage() {
             onClick={() => setShowJsonLd(true)}
             className="btn-secondary text-xs py-2 px-3 inline-flex items-center gap-1.5"
           >
-            <Code2 className="w-3.5 h-3.5" />
-            Lihat Schema.org JSON-LD
+            <Code2 className="w-3.5 h-3.5" />{t("Lihat Schema.org JSON-LD", "View Schema.org JSON-LD")}
           </button>
         )}
       </div>
@@ -359,8 +361,7 @@ export default function ContributionDetailPage() {
         <PodConnectPrompt />
       ) : loading ? (
         <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary" />
-          Memuat kontribusi dari Solid Pod…
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat kontribusi dari Solid Pod…", "Loading contributions from Solid Pod…")}
         </div>
       ) : !contribution ? (
         <ErrorBanner message={error || 'Kontribusi tidak ditemukan.'} />
@@ -369,15 +370,13 @@ export default function ContributionDetailPage() {
           {error && <ErrorBanner message={error} onRetry={() => void loadAll()} />}
           {actionMessage && (
             <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
-              {actionMessage}
+              {translateMessage(actionMessage, language)}
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Main Column */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Contribution Summary Card */}
-              <article className="card p-6 space-y-4">
+            <div className="lg:col-span-2 min-w-0 space-y-6">
+              <article className="record-sheet space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <EvidenceCountBadge count={evidences.length} />
                   <AttestationStatusBadge
@@ -388,22 +387,20 @@ export default function ContributionDetailPage() {
                 </div>
 
                 <div>
-                  <h1 className="font-manrope font-bold text-2xl text-ink mb-1">
+                  <h1 className="trace-title">
                     {contribution.title}
                   </h1>
                   {project && (
                     <Link
                       to={`/projects/detail?uri=${encodeURIComponent(project.uri)}`}
                       className="text-sm font-medium text-primary hover:underline"
-                    >
-                      Proyek: {project.title}
+                    >{t("Proyek: ", "Project: ")}{project.title}
                     </Link>
                   )}
                 </div>
 
                 <div>
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted mb-1">
-                    Pekerjaan yang Dilakukan
+                  <h2 className="text-xs font-semibold text-muted mb-1">{t("Pekerjaan yang dilakukan", "Work completed")}
                   </h2>
                   <p className="text-sm text-ink-soft leading-relaxed whitespace-pre-line">
                     {contribution.description}
@@ -412,25 +409,18 @@ export default function ContributionDetailPage() {
 
                 {contribution.outputSummary && (
                   <div className="rounded-xl bg-surface-subtle p-4">
-                    <h2 className="text-xs font-semibold uppercase tracking-wide text-muted mb-1">
-                      Output / Hasil
+                    <h2 className="text-xs font-semibold text-muted mb-1">{t("Hasil", "Outcome")}
                     </h2>
                     <p className="text-sm text-ink">{contribution.outputSummary}</p>
                   </div>
                 )}
               </article>
-
-              {/* Evidence Section */}
               <section className="card p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-manrope font-bold text-lg text-ink">
-                      Bukti Pendukung ({evidences.length})
+                    <h2 className="font-bold text-lg text-ink">{t("Bukti pendukung (", "Supporting evidence (")}{evidences.length})
                     </h2>
-                    <p className="text-xs text-muted">
-                      Link disimpan sebagai <code className="text-ink">schema:DigitalDocument</code>, file sebagai{' '}
-                      <code className="text-ink">schema:MediaObject</code> di Pod.
-                    </p>
+                    <p className="text-xs text-muted">{t('Tambahkan tautan atau unggah berkas yang menunjukkan hasil pekerjaan Anda.', 'Add a link or upload a file that shows the work you completed.')}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -438,16 +428,14 @@ export default function ContributionDetailPage() {
                       onClick={() => setEvidenceMode(evidenceMode === 'link' ? 'none' : 'link')}
                       className="btn-secondary text-xs py-2 px-3 inline-flex items-center gap-1.5"
                     >
-                      <Link2 className="w-3.5 h-3.5" />
-                      Tambah Link
+                      <Link2 className="w-3.5 h-3.5" />{t("Tambah tautan", "Add link")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEvidenceMode(evidenceMode === 'file' ? 'none' : 'file')}
                       className="btn-primary text-xs py-2 px-3 inline-flex items-center gap-1.5"
                     >
-                      <FileUp className="w-3.5 h-3.5" />
-                      Unggah File
+                      <FileUp className="w-3.5 h-3.5" />{t("Unggah berkas", "Upload file")}
                     </button>
                   </div>
                 </div>
@@ -457,15 +445,14 @@ export default function ContributionDetailPage() {
                     onSubmit={handleAddLinkEvidence}
                     className="rounded-xl border border-primary/30 bg-surface-subtle/50 p-4 space-y-3"
                   >
-                    <h3 className="font-manrope font-semibold text-sm text-ink">
-                      Tautkan Bukti Eksternal (GitHub, Figma, Google Drive, dll.)
+                    <h3 className="font-semibold text-sm text-ink">{t("Tambahkan tautan bukti", "Attach an evidence link")}
                     </h3>
                     <input
                       type="text"
                       required
                       value={evName}
                       onChange={(e) => setEvName(e.target.value)}
-                      placeholder="Judul bukti (contoh: Pull Request #42 — Sistem Registrasi)"
+                      placeholder={t("Judul bukti, misalnya Pull Request #42", "Evidence title, e.g. Registration form pull request")}
                       className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-surface"
                     />
                     <input
@@ -481,7 +468,7 @@ export default function ContributionDetailPage() {
                       required
                       value={evDesc}
                       onChange={(e) => setEvDesc(e.target.value)}
-                      placeholder="Penjelasan singkat apa yang dibuktikan tautan ini"
+                      placeholder={t("Jelaskan isi tautan dan kaitannya dengan kontribusi.", "Describe what this link shows.")}
                       className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-surface"
                     />
                     <div className="flex justify-end gap-2">
@@ -489,16 +476,14 @@ export default function ContributionDetailPage() {
                         type="button"
                         onClick={() => setEvidenceMode('none')}
                         className="btn-secondary text-xs py-1.5 px-3"
-                      >
-                        Batal
+                      >{t("Batal", "Cancel")}
                       </button>
                       <button
                         type="submit"
                         disabled={savingEv}
                         className="btn-primary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
                       >
-                        {savingEv && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        Simpan Tautan
+                        {savingEv && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{t("Simpan tautan", "Save link")}
                       </button>
                     </div>
                   </form>
@@ -509,8 +494,7 @@ export default function ContributionDetailPage() {
                     onSubmit={handleUploadFileEvidence}
                     className="rounded-xl border border-primary/30 bg-surface-subtle/50 p-4 space-y-3"
                   >
-                    <h3 className="font-manrope font-semibold text-sm text-ink">
-                      Unggah File Bukti ke Solid Pod (maks. 10 MB)
+                    <h3 className="font-semibold text-sm text-ink">{t("Unggah berkas bukti (maks. 10 MB)", "Upload an evidence file (up to 10 MB)")}
                     </h3>
                     <input
                       type="file"
@@ -523,7 +507,7 @@ export default function ContributionDetailPage() {
                       required
                       value={evDesc}
                       onChange={(e) => setEvDesc(e.target.value)}
-                      placeholder="Deskripsi singkat isi file (hindari mengunggah data sensitif tanpa sensor)"
+                      placeholder={t("Jelaskan isi berkas. Hapus informasi sensitif sebelum mengunggah.", "Describe the file. Remove sensitive information before uploading.")}
                       className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-surface"
                     />
                     <div className="flex justify-end gap-2">
@@ -531,24 +515,21 @@ export default function ContributionDetailPage() {
                         type="button"
                         onClick={() => setEvidenceMode('none')}
                         className="btn-secondary text-xs py-1.5 px-3"
-                      >
-                        Batal
+                      >{t("Batal", "Cancel")}
                       </button>
                       <button
                         type="submit"
                         disabled={savingEv || !evFile}
                         className="btn-primary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
                       >
-                        {savingEv && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        Unggah ke Pod
+                        {savingEv && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{t("Unggah berkas", "Upload file")}
                       </button>
                     </div>
                   </form>
                 )}
 
                 {evidences.length === 0 ? (
-                  <p className="text-sm text-muted py-4 text-center">
-                    Belum ada bukti yang dilampirkan.
+                  <p className="text-sm text-muted py-4 text-center">{t("Belum ada bukti yang dilampirkan.", "No evidence attached.")}
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -568,12 +549,10 @@ export default function ContributionDetailPage() {
               {/* Peer Attestations Section (Option B: Attester-Owned schema:Review) */}
               <section className="card p-6 space-y-5">
                 <div>
-                  <h2 className="font-manrope font-bold text-lg text-ink">
-                    Konfirmasi Rekan / Peer Attestation ({attestations.length})
+                  <h2 className="font-bold text-lg text-ink">{t("Konfirmasi rekan (", "Peer reviews (")}{attestations.length})
                   </h2>
-                  <p className="text-xs text-muted mt-0.5">
-                    Konfirmasi disimpan di <strong>Solid Pod kolaborator</strong> sebagai{' '}
-                    <code className="text-ink">schema:Review</code> sehingga tidak bisa diubah diam-diam oleh pemilik catatan.
+                  <p className="text-xs text-muted mt-0.5">{t("Konfirmasi disimpan di ", "Reviews are saved in the ")}<strong>{t("Solid Pod rekan", "reviewer’s Solid Pod")}</strong>{t(" sebagai", " as")}{' '}
+                    <code className="text-ink">schema:Review</code>{t(". Rekan yang memberi konfirmasi mengendalikan isinya.", ". The reviewer controls the review.")}
                   </p>
                 </div>
 
@@ -592,17 +571,16 @@ export default function ContributionDetailPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <AttestationStatusBadge response={att.response} />
                             <span className="text-xs text-muted">
-                              {formatDate(att.createdAt)}
+                              {formatDate(att.createdAt, locale)}
                             </span>
                           </div>
-                          <p className="text-xs text-ink-soft">
-                            Oleh: <strong className="text-ink">{att.attesterName || att.attesterWebId}</strong>
+                          <p className="text-xs text-ink-soft">{t("Oleh: ", "By: ")}<strong className="text-ink">{att.attesterName || att.attesterWebId}</strong>
                             <span className="block font-mono text-[11px] text-muted break-all">
                               {att.attesterWebId}
                             </span>
                           </p>
                           <p className="text-sm text-ink">
-                            <span className="font-semibold">Cakupan: </span>
+                            <span className="font-semibold">{t("Cakupan: ", "Scope: ")}</span>
                             {att.scopeDescription}
                           </p>
                           {att.comment && (
@@ -610,8 +588,7 @@ export default function ContributionDetailPage() {
                           )}
                           {editedAfter && (
                             <p className="inline-flex items-center gap-1.5 text-xs text-[#70451E] bg-[#FCEAD9] px-2.5 py-1 rounded-lg">
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              Kontribusi diperbarui setelah konfirmasi ini diberikan.
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{t("Kontribusi diperbarui setelah konfirmasi ini diberikan.", "This contribution changed after the review was submitted.")}
                             </p>
                           )}
                         </div>
@@ -625,22 +602,20 @@ export default function ContributionDetailPage() {
                   onSubmit={handleGrantCollaborator}
                   className="rounded-xl border border-border p-4 space-y-3"
                 >
-                  <h3 className="font-manrope font-semibold text-sm text-ink flex items-center gap-2">
-                    <UserPlus className="w-4 h-4 text-primary" />
-                    1. Minta Konfirmasi dari Rekan (Beri Akses Baca Terbatas)
+                  <h3 className="font-semibold text-sm text-ink flex items-center gap-2">
+                    <UserPlus className="w-4 h-4 text-primary" />{t("1. Minta konfirmasi rekan", "1. Request a peer review")}
                   </h3>
-                  <p className="text-xs text-muted">
-                    Masukkan Solid WebID rekan tim/dosen. TRACE akan memberi izin <strong>read-only</strong> hanya pada kontribusi ini, konteks proyeknya, dan bukti yang ada.
+                  <p className="text-xs text-muted">{t("Masukkan Solid WebID peninjau untuk memberi izin ", "Enter the reviewer’s Solid WebID to grant ")}<strong>{t("baca", "read access")}</strong>{t(" atas kontribusi ini, proyeknya, dan bukti yang terlampir.", " to this contribution, its project, and its attached evidence.")}
                   </p>
                   {project && project.members.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-muted">Pilih rekan proyek:</span>
+                      <span className="text-[11px] text-muted">{t("Pilih rekan proyek", "Choose a teammate:")}</span>
                       {project.members.map((m) => (
                         <button
                           key={m.webId}
                           type="button"
                           onClick={() => setCollabWebId(m.webId)}
-                          className="text-[11px] font-semibold bg-lavender/70 text-primary hover:bg-lavender px-2.5 py-1 rounded-full"
+                          className="text-[11px] font-semibold bg-lavender/70 text-primary hover:bg-lavender px-2.5 py-1 rounded"
                         >
                           {m.role} ({m.webId.replace(/^https?:\/\//, '').slice(0, 24)}…)
                         </button>
@@ -661,15 +636,13 @@ export default function ContributionDetailPage() {
                       disabled={granting}
                       className="btn-primary text-xs py-2 px-4 shrink-0 inline-flex items-center justify-center gap-1.5"
                     >
-                      {granting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      Beri Akses & Buat Link
+                      {granting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{t("Beri akses dan buat tautan", "Grant access and create link")}
                     </button>
                   </div>
 
                   {generatedReviewLink && (
                     <div className="rounded-lg bg-lavender/60 p-3 space-y-2">
-                      <p className="text-xs font-semibold text-primary">
-                        Kirim tautan ini ke kolaborator agar mereka dapat meninjau & menulis konfirmasi:
+                      <p className="text-xs font-semibold text-primary">{t("Kirim tautan ini kepada peninjau.", "Send this link to the reviewer.")}
                       </p>
                       <div className="flex items-center gap-2">
                         <code className="text-[11px] bg-surface px-2.5 py-1.5 rounded border border-border flex-1 break-all">
@@ -685,7 +658,7 @@ export default function ContributionDetailPage() {
                           className="btn-secondary text-xs py-1.5 px-2.5 inline-flex items-center gap-1 shrink-0"
                         >
                           {copiedLink ? <Check className="w-3.5 h-3.5 text-teal" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedLink ? 'Tersalin' : 'Salin'}
+                          {copiedLink ? t("Tersalin", "Copied") : t("Salin", "Copy")}
                         </button>
                       </div>
                     </div>
@@ -697,11 +670,9 @@ export default function ContributionDetailPage() {
                   onSubmit={handleLinkAttestation}
                   className="rounded-xl border border-border p-4 space-y-3"
                 >
-                  <h3 className="font-manrope font-semibold text-sm text-ink">
-                    2. Tautkan URI Konfirmasi dari Rekan (<code className="text-xs">schema:review</code>)
+                  <h3 className="font-semibold text-sm text-ink">{t("2. Tautkan konfirmasi rekan (", "2. Link the peer review (")}<code className="text-xs">schema:review</code>)
                   </h3>
-                  <p className="text-xs text-muted">
-                    Setelah kolaborator selesai mengirim konfirmasi di Pod-nya, tempel URI attestasi yang mereka berikan di sini.
+                  <p className="text-xs text-muted">{t("Tempel URI konfirmasi yang diberikan rekan setelah meninjau kontribusi Anda.", "Paste the review URI your teammate shares after submitting their review.")}
                   </p>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
@@ -717,8 +688,7 @@ export default function ContributionDetailPage() {
                       disabled={linkingAtt}
                       className="btn-secondary text-xs py-2 px-4 shrink-0 inline-flex items-center justify-center gap-1.5"
                     >
-                      {linkingAtt && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      Tautkan Konfirmasi
+                      {linkingAtt && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{t("Tautkan konfirmasi", "Link review")}
                     </button>
                   </div>
                 </form>
@@ -728,28 +698,27 @@ export default function ContributionDetailPage() {
             {/* Right Metadata & Solid ACL Panel */}
             <aside className="space-y-4">
               <div className="card p-5 space-y-4">
-                <h2 className="font-manrope font-bold text-base text-ink flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-primary" />
-                  Metadata & Kontrol Akses Pod
+                <h2 className="font-bold text-base text-ink flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-primary" />{t("Detail catatan dan akses", "Record details and access")}
                 </h2>
 
                 <dl className="space-y-2.5 text-xs">
                   <div>
-                    <dt className="text-muted">Periode Kerja</dt>
+                    <dt className="text-muted">{t("Periode kerja", "Work period")}</dt>
                     <dd className="font-semibold text-ink mt-0.5">
-                      {formatDateRange(contribution.startedAt, contribution.endedAt)}
+                      {formatDateRange(contribution.startedAt, contribution.endedAt, locale)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Kategori</dt>
-                    <dd className="font-semibold text-ink mt-0.5 capitalize">{contribution.category}</dd>
+                    <dt className="text-muted">{t("Kategori", "Category")}</dt>
+                    <dd className="font-semibold text-ink mt-0.5 capitalize">{categoryLabel(contribution.category, language)}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Terakhir diperbarui</dt>
-                    <dd className="font-semibold text-ink mt-0.5">{formatDate(contribution.updatedAt)}</dd>
+                    <dt className="text-muted">{t("Terakhir diperbarui", "Last updated")}</dt>
+                    <dd className="font-semibold text-ink mt-0.5">{formatDate(contribution.updatedAt, locale)}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Solid Resource URI</dt>
+                    <dt className="text-muted">{t("URI sumber daya Solid", "Solid resource URI")}</dt>
                     <dd className="font-mono text-[11px] text-ink-soft break-all mt-0.5">
                       {contribution.uri}
                     </dd>
@@ -758,9 +727,9 @@ export default function ContributionDetailPage() {
 
                 <div className="pt-3 border-t border-border space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-ink">Akses Publik (ACL)</span>
+                    <span className="text-xs font-semibold text-ink">{t("Akses publik", "Public access")}</span>
                     <span className="text-xs text-muted">
-                      {accessSummary?.isPublicRead ? 'Aktif (Read)' : 'Nonaktif'}
+                      {accessSummary?.isPublicRead ? t('Terbuka', 'Enabled') : t('Tertutup', 'Disabled')}
                     </span>
                   </div>
                   <button
@@ -770,18 +739,17 @@ export default function ContributionDetailPage() {
                     className="btn-secondary w-full text-xs py-2"
                   >
                     {updatingAcl
-                      ? 'Memperbarui ACL Pod…'
+                      ? t("Memperbarui akses…", "Updating access…")
                       : contribution.visibility === 'public'
-                        ? 'Jadikan Privat (Cabut Public Read)'
-                        : 'Buka Akses Publik (Public Read)'}
+                        ? t("Jadikan privat", "Make private")
+                        : t("Buka akses publik", "Allow public access")}
                   </button>
                 </div>
 
                 {/* Active Collaborator ACL list */}
                 {accessSummary && accessSummary.agentReadWebIds.length > 0 && (
                   <div className="pt-3 border-t border-border space-y-2">
-                    <p className="text-xs font-semibold text-ink">
-                      Kolaborator dengan Akses Baca ({accessSummary.agentReadWebIds.length})
+                    <p className="text-xs font-semibold text-ink">{t("Rekan dengan akses baca (", "Collaborators with read access (")}{accessSummary.agentReadWebIds.length})
                     </p>
                     <ul className="space-y-2">
                       {accessSummary.agentReadWebIds.map((agent) => (
@@ -793,11 +761,10 @@ export default function ContributionDetailPage() {
                           <button
                             type="button"
                             onClick={() => void handleRevokeCollaborator(agent)}
-                            title="Cabut akses kolaborator"
-                            className="text-coral hover:underline inline-flex items-center gap-1 shrink-0 font-semibold"
+                            title={t("Cabut akses kolaborator", "Revoke collaborator access")}
+                            className="text-danger-ink hover:underline inline-flex items-center gap-1 shrink-0 font-semibold"
                           >
-                            <UserX className="w-3.5 h-3.5" />
-                            Cabut
+                            <UserX className="w-3.5 h-3.5" />{t("Cabut akses", "Revoke access")}
                           </button>
                         </li>
                       ))}
@@ -809,10 +776,9 @@ export default function ContributionDetailPage() {
                   <button
                     type="button"
                     onClick={() => void handleDeleteContribution()}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-coral border border-coral/30 bg-[#FDECEA] hover:bg-coral hover:text-white py-2 px-3 rounded-lg transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white py-2 px-3 rounded-lg transition-colors"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Hapus Kontribusi dari Pod
+                    <Trash2 className="w-3.5 h-3.5" />{t("Hapus kontribusi", "Delete contribution")}
                   </button>
                 </div>
               </div>

@@ -1,17 +1,20 @@
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage } from '@/lib/uiMessages'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, CloudOff, Loader2, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CloudOff, Loader2, RefreshCw } from 'lucide-react'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import type { ReactNode } from 'react'
 
 export const POST_LOGIN_PATH_KEY = 'trace:postLoginPath'
 
 export function PodConnectPrompt({
-  title = 'Hubungkan Solid Pod untuk mulai',
-  description = 'Semua proyek, kontribusi, bukti, dan portofolio TRACE disimpan langsung di Solid Pod milikmu dengan format Schema.org.',
+  title,
+  description,
 }: {
   title?: string
   description?: string
 }) {
+  const { t, language } = useLanguage()
   const location = useLocation()
   const { isLoading, isInitializingPod, authError, retryPodInit, isLoggedIn } = useSolidAuth()
 
@@ -24,13 +27,12 @@ export function PodConnectPrompt({
 
   if (isLoading || isInitializingPod) {
     return (
-      <div className="card p-12 text-center">
+      <div role="status" className="card px-5 py-10 text-center sm:p-12">
         <Loader2 className="w-10 h-10 text-primary animate-spin mx-auto mb-4" />
-        <h2 className="font-manrope font-semibold text-lg text-ink mb-1">
-          {isInitializingPod ? 'Menyiapkan ruang data /trace/ di Solid Pod…' : 'Memeriksa sesi Solid…'}
+        <h2 className="font-semibold text-lg text-ink mb-1">
+          {isInitializingPod ? t("Menyiapkan ruang TRACE di Solid Pod…", "Setting up your Solid Pod…") : t("Memeriksa sesi Solid…", "Checking your Solid session…")}
         </h2>
-        <p className="text-sm text-muted">
-          Membaca profil WebID dan memastikan container Pod tersedia.
+        <p className="text-sm text-muted">{t("Memeriksa profil WebID dan penyimpanan Pod.", "Checking your WebID profile and Pod storage.")}
         </p>
       </div>
     )
@@ -39,22 +41,19 @@ export function PodConnectPrompt({
   if (isLoggedIn && authError) {
     return (
       <div className="card p-10 text-center border-coral/40">
-        <AlertTriangle className="w-10 h-10 text-coral mx-auto mb-3" />
-        <h2 className="font-manrope font-semibold text-lg text-ink mb-2">
-          Inisialisasi Solid Pod belum selesai
+        <AlertTriangle className="w-10 h-10 text-danger-ink mx-auto mb-3" />
+        <h2 className="font-semibold text-lg text-ink mb-2">{t("Penyiapan Solid Pod belum selesai", "Solid Pod setup incomplete")}
         </h2>
-        <p className="text-sm text-muted max-w-md mx-auto mb-5">{authError}</p>
+        <p className="text-sm text-muted max-w-md mx-auto mb-5">{translateMessage(authError, language)}</p>
         <div className="flex flex-wrap gap-3 justify-center">
           <button
             type="button"
             onClick={() => void retryPodInit()}
             className="btn-primary text-sm inline-flex items-center gap-2"
           >
-            <RefreshCw className="w-4 h-4" />
-            Coba Lagi
+            <RefreshCw className="w-4 h-4" />{t("Coba lagi", "Try again")}
           </button>
-          <Link to="/settings" className="btn-secondary text-sm">
-            Buka Pengaturan Pod
+          <Link to="/settings" className="btn-secondary text-sm">{t("Buka pengaturan Pod", "Open Pod settings")}
           </Link>
         </div>
       </div>
@@ -62,20 +61,22 @@ export function PodConnectPrompt({
   }
 
   return (
-    <div className="card p-12 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-lavender text-primary flex items-center justify-center mx-auto mb-4">
-        <CloudOff className="w-7 h-7" />
+    <section className="connection-panel">
+      <div className="connection-icon">
+        <CloudOff size={22} aria-hidden="true" />
       </div>
-      <h2 className="font-manrope font-bold text-xl text-ink mb-2">{title}</h2>
-      <p className="text-sm text-muted max-w-md mx-auto mb-6">{description}</p>
+      <div>
+        <h2>{title ?? t('Penyimpanan Solid Pod', 'Solid Pod storage')}</h2>
+        <p>{description ?? t('Pilih penyedia identitas Solid untuk mengakses tempat penyimpanan Anda.', 'Choose your Solid identity provider to access your storage.')}</p>
+      </div>
       <Link
         to="/settings"
         onClick={handleRememberReturnPath}
         className="btn-primary inline-flex items-center gap-2 text-sm"
       >
-        Hubungkan Solid Pod
+        {t('Hubungkan Solid Pod', 'Connect Solid Pod')} <ArrowRight size={16} aria-hidden="true" />
       </Link>
-    </div>
+    </section>
   )
 }
 
@@ -86,22 +87,22 @@ export function ErrorBanner({
   message: string
   onRetry?: () => void
 }) {
+  const { language, t } = useLanguage()
   return (
     <div
       role="alert"
-      className="rounded-xl border border-[#D96C5F]/40 bg-[#FDECEA] px-4 py-3 text-sm text-[#5A241E] flex flex-wrap items-center justify-between gap-3"
+      className="trace-alert flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
     >
-      <div className="flex items-center gap-2.5">
-        <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span>{message}</span>
+      <div className="flex min-w-0 items-start gap-2.5">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{translateMessage(message, language)}</span>
       </div>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="text-xs font-semibold underline hover:no-underline"
-        >
-          Coba lagi
+          className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold underline hover:no-underline"
+        >{t("Coba lagi", "Try again")}
         </button>
       )}
     </div>
@@ -120,11 +121,11 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="card p-12 text-center">
-      <div className="mx-auto mb-4 flex justify-center text-muted">{icon}</div>
-      <h2 className="font-manrope font-semibold text-ink-soft text-lg mb-2">{title}</h2>
-      <p className="text-muted text-sm max-w-md mx-auto mb-6">{description}</p>
-      {action}
+    <div className="card px-5 py-10 text-center sm:p-12">
+      <div aria-hidden="true" className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-surface-subtle text-primary">{icon}</div>
+      <h2 className="font-semibold text-ink-soft text-lg mb-2">{title}</h2>
+      <p className="text-muted text-sm max-w-md mx-auto">{description}</p>
+      {action && <div className="mt-6">{action}</div>}
     </div>
   )
 }

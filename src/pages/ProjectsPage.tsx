@@ -1,3 +1,5 @@
+import { categoryLabel } from '@/lib/categoryLabels'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -27,26 +29,6 @@ import { formatDateRange } from '@/lib/utils'
 import { PROJECT_CATEGORIES, projectInputSchema, type ProjectInput } from '@/lib/validation'
 import type { Project } from '@/types'
 
-const CATEGORY_LABELS: Record<string, string> = {
-  course: 'Tugas Kuliah',
-  organization: 'Organisasi Mahasiswa',
-  committee: 'Kepanitiaan / Acara',
-  research: 'Riset / Lab',
-  competition: 'Kompetisi',
-  internship: 'Magang',
-  volunteer: 'Relawan',
-  personal: 'Proyek Mandiri',
-  other: 'Lainnya',
-}
-
-const ACCENT_TILES = [
-  'bg-lavender text-primary',
-  'bg-sky text-teal',
-  'bg-[#DDF5EF] text-[#145E55]',
-  'bg-[#FFF1C7] text-[#694A08]',
-  'bg-[#FCE8E3] text-[#8E3C31]',
-]
-
 const emptyForm: ProjectInput = {
   title: '',
   category: 'course',
@@ -59,6 +41,7 @@ const emptyForm: ProjectInput = {
 }
 
 export default function ProjectsPage() {
+  const { t, locale, language } = useLanguage()
   const [searchParams, setSearchParams] = useSearchParams()
   const { isLoggedIn, podReady } = useSolidAuth()
   const { projects, loading, error, refresh, add, toggleArchive, remove } = useProjects()
@@ -120,11 +103,10 @@ export default function ProjectsPage() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="trace-page-heading flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">Proyek</h1>
-          <p className="text-muted text-sm mt-1">
-            Kelompokkan kontribusimu berdasarkan mata kuliah, organisasi, riset, atau kepanitiaan.
+          <h1 className="trace-title">{t("Proyek", "Projects")}</h1>
+          <p className="text-muted text-sm mt-1">{t("Kelompokkan kontribusi berdasarkan mata kuliah, organisasi, riset, atau kepanitiaan.", "Organise contributions by course, organisation, research project, or event.")}
           </p>
         </div>
         {isLoggedIn && podReady && (
@@ -133,16 +115,14 @@ export default function ProjectsPage() {
               to="/projects/join"
               className="btn-secondary inline-flex items-center gap-2 text-sm py-2.5 px-4"
             >
-              <UserPlus className="w-4 h-4" />
-              Gabung Proyek
+              <UserPlus className="w-4 h-4" />{t("Gabung ke proyek", "Join project")}
             </Link>
             <button
               type="button"
               onClick={handleOpenNew}
               className="btn-primary inline-flex items-center gap-2 text-sm"
             >
-              <Plus className="w-4 h-4" />
-              Buat Proyek
+              <Plus className="w-4 h-4" />{t("Buat proyek", "Create project")}
             </button>
           </div>
         )}
@@ -159,16 +139,15 @@ export default function ProjectsPage() {
             <form onSubmit={handleSubmit} className="card p-6 space-y-5 border-primary/30">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-manrope font-bold text-lg text-ink">Buat Proyek Baru</h2>
-                  <p className="text-xs text-muted">
-                    Disimpan sebagai <code className="text-ink">schema:Project</code> +{' '}
-                    <code className="text-ink">schema:OrganizationRole</code> di Pod kamu (privat secara default).
+                  <h2 className="font-bold text-lg text-ink">{t("Buat proyek", "Create a project")}</h2>
+                  <p className="text-xs text-muted">{t("Disimpan sebagai ", "Saved as ")}<code className="text-ink">schema:Project</code> +{' '}
+                    <code className="text-ink">schema:OrganizationRole</code>{t(" di Solid Pod Anda.", " in your Solid Pod.")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleCloseForm}
-                  aria-label="Tutup form"
+                  aria-label={t("Tutup formulir", "Close form")}
                   className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle"
                 >
                   <X className="w-4 h-4" />
@@ -179,8 +158,7 @@ export default function ProjectsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="proj-title" className="block text-xs font-semibold text-ink mb-1.5">
-                    Nama proyek (wajib)
+                  <label htmlFor="proj-title" className="block text-xs font-semibold text-ink mb-1.5">{t("Nama proyek (wajib)", "Project name (required)")}
                   </label>
                   <input
                     id="proj-title"
@@ -188,14 +166,13 @@ export default function ProjectsPage() {
                     required
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="Contoh: Seminar Teknologi Kampus 2026"
+                    placeholder={t("Contoh: Seminar Teknologi Kampus 2026", "Example: Campus Technology Seminar 2026")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="proj-category" className="block text-xs font-semibold text-ink mb-1.5">
-                    Kategori (wajib)
+                  <label htmlFor="proj-category" className="block text-xs font-semibold text-ink mb-1.5">{t("Kategori (wajib)", "Category (required)")}
                   </label>
                   <select
                     id="proj-category"
@@ -205,15 +182,14 @@ export default function ProjectsPage() {
                   >
                     {PROJECT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {CATEGORY_LABELS[cat] || cat}
+                        {categoryLabel(cat, language)}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label htmlFor="proj-role" className="block text-xs font-semibold text-ink mb-1.5">
-                    Peran kamu di proyek ini (wajib)
+                  <label htmlFor="proj-role" className="block text-xs font-semibold text-ink mb-1.5">{t("Peran Anda (wajib)", "Your role in this project (required)")}
                   </label>
                   <input
                     id="proj-role"
@@ -221,28 +197,26 @@ export default function ProjectsPage() {
                     required
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    placeholder="Contoh: Koordinator Acara / Frontend Developer"
+                    placeholder={t("Contoh: Koordinator acara atau pengembang frontend", "Example: Event coordinator or frontend developer")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="proj-org" className="block text-xs font-semibold text-ink mb-1.5">
-                    Organisasi / Instansi (opsional)
+                  <label htmlFor="proj-org" className="block text-xs font-semibold text-ink mb-1.5">{t("Organisasi atau instansi (opsional)", "Organisation (optional)")}
                   </label>
                   <input
                     id="proj-org"
                     type="text"
                     value={form.organizationName ?? ''}
                     onChange={(e) => setForm({ ...form, organizationName: e.target.value })}
-                    placeholder="Contoh: BEM Fakultas / Lab Rekayasa Perangkat Lunak"
+                    placeholder={t("Contoh: BEM fakultas atau Laboratorium Rekayasa Perangkat Lunak", "Example: Student Council or Software Engineering Lab")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="proj-start" className="block text-xs font-semibold text-ink mb-1.5">
-                    Tanggal mulai (wajib)
+                  <label htmlFor="proj-start" className="block text-xs font-semibold text-ink mb-1.5">{t("Tanggal mulai (wajib)", "Start date (required)")}
                   </label>
                   <input
                     id="proj-start"
@@ -255,8 +229,7 @@ export default function ProjectsPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="proj-end" className="block text-xs font-semibold text-ink mb-1.5">
-                    Tanggal selesai (kosongkan jika masih berjalan)
+                  <label htmlFor="proj-end" className="block text-xs font-semibold text-ink mb-1.5">{t("Tanggal selesai (kosongkan jika masih berjalan)", "End date (leave blank if ongoing)")}
                   </label>
                   <input
                     id="proj-end"
@@ -269,8 +242,7 @@ export default function ProjectsPage() {
               </div>
 
               <div>
-                <label htmlFor="proj-desc" className="block text-xs font-semibold text-ink mb-1.5">
-                  Deskripsi singkat proyek (wajib)
+                <label htmlFor="proj-desc" className="block text-xs font-semibold text-ink mb-1.5">{t("Deskripsi proyek (wajib)", "Project description (required)")}
                 </label>
                 <textarea
                   id="proj-desc"
@@ -278,14 +250,13 @@ export default function ProjectsPage() {
                   required
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Jelaskan konteks kegiatan atau tujuan proyek ini secara ringkas."
+                  placeholder={t("Jelaskan kegiatan dan tujuan proyek secara singkat.", "Briefly describe the project and its objectives.")}
                   className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               <div>
-                <label htmlFor="proj-visibility" className="block text-xs font-semibold text-ink mb-1.5">
-                  Akses bergabung untuk orang lain (Solid ACL)
+                <label htmlFor="proj-visibility" className="block text-xs font-semibold text-ink mb-1.5">{t("Siapa yang dapat bergabung", "Who can join")}
                 </label>
                 <select
                   id="proj-visibility"
@@ -295,15 +266,14 @@ export default function ProjectsPage() {
                   }
                   className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 >
-                  <option value="private">Privat — hanya saya (bisa ubah nanti di Detail Proyek)</option>
-                  <option value="collaborator">Khusus diundang — undang rekan lewat WebID setelah dibuat</option>
-                  <option value="public">Terbuka via link undangan — siapa saja yang punya link bisa bergabung</option>
+                  <option value="private">{t("Privat. Hanya Anda yang dapat mengakses proyek.", "Private. Only you can access the project.")}</option>
+                  <option value="collaborator">{t("Khusus undangan. Undang rekan lewat WebID setelah menyimpan.", "Invite only. Invite teammates by WebID after saving.")}</option>
+                  <option value="public">{t("Terbuka lewat tautan. Siapa pun yang memiliki tautan undangan dapat bergabung.", "Open by link. Anyone with the invitation link can join.")}</option>
                 </select>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
-                <button type="button" onClick={handleCloseForm} className="btn-secondary text-sm">
-                  Batal
+                <button type="button" onClick={handleCloseForm} className="btn-secondary text-sm">{t("Batal", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -311,7 +281,7 @@ export default function ProjectsPage() {
                   className="btn-primary text-sm inline-flex items-center gap-2 disabled:opacity-60"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {saving ? 'Menyimpan ke Pod…' : 'Simpan Proyek'}
+                  {saving ? t("Menyimpan ke Pod…", "Saving to Pod…") : t("Simpan proyek", "Save project")}
                 </button>
               </div>
             </form>
@@ -326,7 +296,7 @@ export default function ProjectsPage() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari proyek atau peran…"
+                  placeholder={t("Cari proyek atau peran…", "Search by project or role…")}
                   className="w-full text-sm border border-border rounded-xl pl-10 pr-4 py-2 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -336,8 +306,7 @@ export default function ProjectsPage() {
                   checked={showArchived}
                   onChange={(e) => setShowArchived(e.target.checked)}
                   className="rounded border-border text-primary focus:ring-primary"
-                />
-                Tampilkan proyek diarsipkan
+                />{t("Tampilkan proyek yang diarsipkan", "Show archived projects")}
               </label>
             </div>
           )}
@@ -345,17 +314,16 @@ export default function ProjectsPage() {
           {/* Project List */}
           {loading ? (
             <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
-              Memuat proyek dari Solid Pod…
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat proyek dari Solid Pod…", "Loading projects from Solid Pod…")}
             </div>
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={<FolderOpen className="w-12 h-12 text-border" />}
-              title={projects.length === 0 ? 'Belum ada proyek' : 'Tidak ada proyek yang cocok'}
+              title={projects.length === 0 ? t("Belum ada proyek", "No projects yet") : t("Tidak ada proyek yang cocok", "No matching projects")}
               description={
                 projects.length === 0
-                  ? 'Mulai dari aktivitas yang sedang atau pernah kamu kerjakan — mata kuliah, kepanitiaan, organisasi, atau riset.'
-                  : 'Coba ubah kata kunci pencarian atau centang opsi proyek diarsipkan.'
+                  ? t("Buat proyek untuk mata kuliah, kepanitiaan, organisasi, atau riset Anda.", "Create a project for a course, event, organisation, or research work.")
+                  : t("Ubah kata kunci atau tampilkan proyek yang diarsipkan.", "Change your search terms or show archived projects.")
               }
               action={
                 projects.length === 0 && (
@@ -364,45 +332,42 @@ export default function ProjectsPage() {
                     onClick={handleOpenNew}
                     className="btn-primary text-sm inline-flex items-center gap-2"
                   >
-                    <Plus className="w-4 h-4" />
-                    Buat Proyek Pertama
+                    <Plus className="w-4 h-4" />{t("Buat proyek pertama", "Create your first project")}
                   </button>
                 )
               }
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filtered.map((project, idx) => {
+            <div className="record-list">
+              {filtered.map((project) => {
                 const count = contributions.filter((c) =>
                   contributionBelongsToProject(c.projectUri, project)
                 ).length
-                const tileStyle = ACCENT_TILES[idx % ACCENT_TILES.length]
                 return (
                   <div
                     key={project.uri}
-                    className="card p-5 flex flex-col justify-between gap-4 hover:border-primary/40 transition-colors"
+                    className="record-row project-row"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3 mb-3">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tileStyle}`}>
+                        <div className="flex flex-wrap items-center gap-x-3">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded bg-lavender text-primary">
                             <FolderOpen className="w-5 h-5" />
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-xs font-semibold text-muted">
-                              {CATEGORY_LABELS[project.category] || project.category}
+                              {categoryLabel(project.category, language)}
                             </span>
                             {(project.sharedSourceUri || project.members.length > 0) && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky text-teal">
                                 <Users className="w-3 h-3" />
                                 {project.sharedSourceUri
-                                  ? 'Gabung'
-                                  : `${project.members.length + 1} anggota`}
+                                  ? t('Bergabung', 'Joined')
+                                  : t(`${project.members.length + 1} anggota`, `${project.members.length + 1} members`)}
                               </span>
                             )}
                             {project.status === 'Archived' && (
-                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-muted">
-                                Diarsipkan
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-muted">{t("Diarsipkan", "Archived")}
                               </span>
                             )}
                           </div>
@@ -412,21 +377,20 @@ export default function ProjectsPage() {
 
                       <Link
                         to={`/projects/detail?uri=${encodeURIComponent(project.uri)}`}
-                        className="font-manrope font-bold text-lg text-ink hover:text-primary transition-colors block mb-1"
+                        className="font-bold text-lg text-ink hover:text-primary transition-colors block mb-1"
                       >
                         {project.title}
                       </Link>
-                      <p className="text-xs font-medium text-ink-soft mb-2">
-                        Peran: {project.role}
+                      <p className="text-xs font-medium text-ink-soft mb-2">{t("Peran: ", "Role: ")}{project.role}
                         {project.organizationName ? ` • ${project.organizationName}` : ''}
                       </p>
                       <p className="text-sm text-muted line-clamp-2 mb-3">{project.description}</p>
                       <div className="flex items-center gap-4 text-xs text-muted">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" />
-                          {formatDateRange(project.startedAt, project.endedAt)}
+                          {formatDateRange(project.startedAt, project.endedAt, locale)}
                         </span>
-                        <span className="font-semibold text-ink-soft">{count} kontribusi</span>
+                        <span className="font-semibold text-ink-soft">{t(`${count} kontribusi`, count === 1 ? '1 contribution' : `${count} contributions`)}</span>
                       </div>
                     </div>
 
@@ -434,15 +398,14 @@ export default function ProjectsPage() {
                       <Link
                         to={`/projects/detail?uri=${encodeURIComponent(project.uri)}`}
                         className="text-xs font-semibold text-primary hover:underline"
-                      >
-                        Lihat detail →
+                      >{t("Lihat detail", "View details")}
                       </Link>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-x-3">
                         <button
                           type="button"
                           onClick={() => setInspectProject(project)}
-                          className="inline-flex items-center gap-1 text-xs text-muted hover:text-primary"
-                          title="Lihat Schema.org JSON-LD"
+                          className="inline-flex min-h-11 items-center gap-1 text-xs text-muted hover:text-primary"
+                          title={t("Lihat Schema.org JSON-LD", "View Schema.org JSON-LD")}
                         >
                           <Code2 className="w-3.5 h-3.5" />
                           Schema
@@ -450,23 +413,22 @@ export default function ProjectsPage() {
                         <button
                           type="button"
                           onClick={() => void toggleArchive(project, project.status !== 'Archived')}
-                          className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+                          className="inline-flex min-h-11 items-center gap-1 text-xs text-muted hover:text-ink"
                         >
                           <Archive className="w-3.5 h-3.5" />
-                          {project.status === 'Archived' ? 'Aktifkan' : 'Arsipkan'}
+                          {project.status === 'Archived' ? t('Pulihkan proyek', 'Restore project') : t("Arsipkan", "Archive")}
                         </button>
                         {count === 0 && (
                           <button
                             type="button"
                             onClick={() => {
-                              if (window.confirm(`Hapus proyek "${project.title}" dari Solid Pod?`)) {
+                              if (window.confirm(t(`Hapus proyek "${project.title}" dari Solid Pod?`, `Delete project "${project.title}" from Solid Pod?`))) {
                                 void remove(project)
                               }
                             }}
-                            className="inline-flex items-center gap-1 text-xs text-muted hover:text-coral"
+                            className="inline-flex min-h-11 items-center gap-1 text-xs text-muted hover:text-danger-ink"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Hapus
+                            <Trash2 className="w-3.5 h-3.5" />{t("Hapus", "Delete")}
                           </button>
                         )}
                       </div>

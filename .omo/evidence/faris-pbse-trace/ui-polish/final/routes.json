@@ -1,0 +1,557 @@
+{
+  "landing-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Simpan jejak kontribusimu.",
+      "Merancang alur peminjaman buku",
+      "Cara Kerja"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Masuk",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "dashboard-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Selamat datang di TRACE",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Proyek",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-detail-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-join-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Gabung ke Proyek Bersama",
+      "Hubungkan Solid Pod kamu untuk bergabung ke proyek"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Kontribusi",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-detail-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "attest-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Konfirmasi Rekan (Peer Attestation)",
+      "Masuk dengan Solid Pod untuk memberi konfirmasi"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "portfolio-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Portofolio",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "view-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Portofolio Tidak Dapat Diakses"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "TRACE",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "settings-1440": {
+    "status": 200,
+    "width": 1440,
+    "scrollWidth": 1440,
+    "heading": [
+      "Pengaturan & Solid Pod",
+      "Koneksi Solid Pod"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "landing-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Simpan jejak kontribusimu.",
+      "Merancang alur peminjaman buku",
+      "Cara Kerja"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Masuk",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "dashboard-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Selamat datang di TRACE",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Proyek",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-detail-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-join-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Gabung ke Proyek Bersama",
+      "Hubungkan Solid Pod kamu untuk bergabung ke proyek"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Kontribusi",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-detail-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "attest-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Konfirmasi Rekan (Peer Attestation)",
+      "Masuk dengan Solid Pod untuk memberi konfirmasi"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "portfolio-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Portofolio",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "view-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Portofolio Tidak Dapat Diakses"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "TRACE",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "settings-390": {
+    "status": 200,
+    "width": 390,
+    "scrollWidth": 390,
+    "heading": [
+      "Pengaturan & Solid Pod",
+      "Koneksi Solid Pod"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "landing-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Simpan jejak kontribusimu.",
+      "Merancang alur peminjaman buku",
+      "Cara Kerja"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Masuk",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "dashboard-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Selamat datang di TRACE",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Proyek",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-detail-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "projects-join-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Gabung ke Proyek Bersama",
+      "Hubungkan Solid Pod kamu untuk bergabung ke proyek"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Kontribusi",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "contributions-detail-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "attest-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Konfirmasi Rekan (Peer Attestation)",
+      "Masuk dengan Solid Pod untuk memberi konfirmasi"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "portfolio-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Portofolio",
+      "Hubungkan Solid Pod untuk mulai"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "view-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Portofolio Tidak Dapat Diakses"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "TRACE",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  },
+  "settings-320": {
+    "status": 200,
+    "width": 320,
+    "scrollWidth": 320,
+    "heading": [
+      "Pengaturan & Solid Pod",
+      "Koneksi Solid Pod"
+    ],
+    "title": "TRACE — Your Contributions, Documented.",
+    "focus": {
+      "tag": "A",
+      "text": "Langsung ke konten",
+      "focusVisible": true,
+      "outline": "solid"
+    },
+    "errors": []
+  }
+}

@@ -15,7 +15,6 @@ import {
   attestationToJsonLd,
   contributionToJsonLd,
   evidenceToJsonLd,
-  exportAllToJsonLd,
   portfolioToJsonLd,
   projectToJsonLd,
 } from '@/lib/jsonld'
@@ -233,17 +232,6 @@ describe('TRACE 100% https://schema.org/ Vocabulary & RDF Mapping', () => {
     const jsonld = portfolioToJsonLd(portfolio)
     expect(jsonld['@type']).toBe('Collection')
     expect(jsonld.hasPart).toEqual(portfolio.contributionUris)
-
-    const archive = exportAllToJsonLd({
-      webId: portfolio.ownerWebId,
-      profileName: 'Nara',
-      projects: [],
-      contributions: [],
-      evidences: [],
-      portfolios: [portfolio],
-    })
-    expect(archive['@context']).toBe('https://schema.org')
-    expect(archive.hasPart).toHaveLength(1)
   })
 
   it('round-trips Per-Project Team Feed <-> schema:Collection (100% Schema.org)', async () => {

@@ -30,7 +30,6 @@ import {
   removeThing,
   saveSolidDatasetAt,
   setThing,
-  solidDatasetAsTurtle,
   universalAccess,
   type SolidDataset,
 } from '@inrupt/solid-client'
@@ -49,15 +48,14 @@ export type TraceSubContainer =
 
 const TRACE_CONTAINER = 'trace/'
 
-const ALL_SUB_CONTAINERS: TraceSubContainer[] = [
+const TOP_LEVEL_SUB_CONTAINERS = [
   'projects',
   'contributions',
   'evidence',
-  'evidence/files',
   'attestations',
   'portfolios',
   'tasks',
-]
+] as const satisfies readonly TraceSubContainer[]
 
 export function normalizeContainerUrl(url: string): string {
   return url.endsWith('/') ? url : `${url}/`
@@ -113,28 +111,18 @@ export async function fetchWebIdProfile(
   webId: string,
   customFetch: typeof fetch = fetch
 ): Promise<SolidProfile> {
-  let podUrls: string[] = []
-  let name: string | null = null
-
-  try {
-    podUrls = await getPodUrlAll(webId, { fetch: customFetch })
-  } catch {
-    podUrls = []
-  }
-
-  try {
-    const profileDataset = await getSolidDataset(toResourceUrl(webId), { fetch: customFetch })
-    const profileThing = getThing(profileDataset, webId)
-    if (profileThing) {
-      name =
-        getStringNoLocale(profileThing, SCHEMA.name) ??
-        getStringNoLocale(profileThing, FOAF.name) ??
-        getStringNoLocale(profileThing, VCARD.fn) ??
-        null
-    }
-  } catch {
-    // Non-fatal: fallback to WebID-derived name
-  }
+  const [storage, profileName] = await Promise.allSettled([
+    getPodUrlAll(webId, { fetch: customFetch }),
+    getSolidDataset(toResourceUrl(webId), { fetch: customFetch }).then((dataset) => {
+      const profile = getThing(dataset, webId)
+      if (!profile) return null
+      return getStringNoLocale(profile, SCHEMA.name) ??
+        getStringNoLocale(profile, FOAF.name) ??
+        getStringNoLocale(profile, VCARD.fn)
+    }),
+  ])
+  let podUrls = storage.status === 'fulfilled' ? storage.value : []
+  const name = profileName.status === 'fulfilled' ? profileName.value : null
 
   // Fallback Pod root if WebID profile omits pim:storage
   if (podUrls.length === 0) {
@@ -276,7 +264,7 @@ export async function registerTraceTypeIndex(
 
 /**
  * Initializes the TRACE container hierarchy on the user's Pod (404-safe)
- * and attempts Solid Type Index registration.
+ * and starts optional Solid Type Index registration once storage is ready.
  */
 export async function initializeTraceContainer(
   session: Session,
@@ -285,11 +273,17 @@ export async function initializeTraceContainer(
   const rootUrl = getTraceContainerUrl(podUrl)
   await ensureContainer(rootUrl, session.fetch)
 
-  for (const sub of ALL_SUB_CONTAINERS) {
+  // Let in-flight sibling writes finish before reporting an error and allowing a retry.
+  const results = await Promise.allSettled(TOP_LEVEL_SUB_CONTAINERS.map(async (sub) => {
     await ensureContainer(getSubContainerUrl(podUrl, sub), session.fetch)
-  }
+    if (sub === 'evidence') {
+      await ensureContainer(getSubContainerUrl(podUrl, 'evidence/files'), session.fetch)
+    }
+  }))
+  const failure = results.find((result) => result.status === 'rejected')
+  if (failure) throw failure.reason
 
-  await registerTraceTypeIndex(session, podUrl)
+  void registerTraceTypeIndex(session, podUrl)
 }
 
 /**
@@ -370,11 +364,4 @@ export async function getResourceAccessSummary(
   }
 
   return { isPublicRead, agentReadWebIds }
-}
-
-/**
- * Serializes a SolidDataset to RDF Turtle for inspection or export.
- */
-export async function datasetToTurtle(dataset: SolidDataset): Promise<string> {
-  return solidDatasetAsTurtle(dataset)
 }

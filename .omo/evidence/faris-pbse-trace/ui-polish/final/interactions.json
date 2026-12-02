@@ -1,0 +1,29 @@
+{
+  "320": {
+    "landingCTA": true,
+    "skipLinkFocus": true,
+    "mobileAttestAndPodNavigation": true,
+    "clipboardFailure": true,
+    "printInvoked": true,
+    "printControlHidden": true,
+    "presentationVisible": true
+  },
+  "390": {
+    "landingCTA": true,
+    "skipLinkFocus": true,
+    "mobileAttestAndPodNavigation": true,
+    "clipboardFailure": true,
+    "printInvoked": true,
+    "printControlHidden": true,
+    "presentationVisible": true
+  },
+  "1440": {
+    "landingCTA": true,
+    "skipLinkFocus": true,
+    "mobileAttestAndPodNavigation": null,
+    "clipboardFailure": true,
+    "printInvoked": true,
+    "printControlHidden": true,
+    "presentationVisible": true
+  }
+}

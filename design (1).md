@@ -176,20 +176,16 @@ The accent should appear in a small icon tile or card edge, not as a full satura
 
 ### 4.1 Font direction
 
-Recommended:
-
-- **Headings:** Manrope or Geist Sans.
-- **Body and UI:** Inter or Geist Sans.
-- **Numbers and metadata:** Use the same UI font with tabular numerals where supported.
-
-Choose one heading family and one body family at most. Do not mix three or four fonts.
+- **Headings, body, and controls:** Source Sans 3 Variable, served with the app.
+- **Numbers and metadata:** Use Source Sans 3 with tabular numerals for dashboard counts.
+- **RDF, JSON-LD, and resource URIs:** Use the system monospace stack.
 
 ### 4.2 Type scale
 
 | Style | Size | Weight | Line height | Usage |
 |---|---:|---:|---:|---|
-| Display | 40–48 px | 700 | 1.1 | Landing page hero only. |
-| H1 | 32 px | 700 | 1.2 | Main page title. |
+| Display | 36–56 px | 700 | 1.1 | Landing page heading. |
+| H1 | 30–38 px | 650 | 1.15 | Main page title. |
 | H2 | 24 px | 650–700 | 1.25 | Main section heading. |
 | H3 | 18–20 px | 600–650 | 1.3 | Card and subsection title. |
 | Body large | 16 px | 400–500 | 1.55 | Main descriptive copy. |
@@ -678,7 +674,7 @@ Layout:
 - Introductory profile block.
 - Selected contribution cards.
 - Visibility summary.
-- Share / export action.
+- Publish and share actions.
 
 The preview must show exactly what the recipient will see. Do not hide fields in the final published version that were visible in the selection flow.
 
@@ -692,7 +688,6 @@ Sections:
 - TRACE data location.
 - Sharing and active permissions, where retrievable.
 - Revoke access controls.
-- Export personal records.
 - Disconnect application.
 
 Explain that revoking access stops future authorized access but cannot erase a recipient's already downloaded copy.

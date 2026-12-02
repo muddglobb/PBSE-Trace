@@ -1,116 +1,62 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, FileText, Shield, Share2, BookOpen } from 'lucide-react'
-
-const steps = [
-  {
-    icon: FileText,
-    title: 'Record',
-    description: 'Catat setiap kontribusi kamu — apa yang kamu kerjakan, kapan, dan dalam proyek apa.',
-    color: 'bg-lavender text-primary',
-  },
-  {
-    icon: Shield,
-    title: 'Bukti',
-    description: 'Lampirkan bukti nyata: link repositori, dokumen, screenshot, atau file apapun.',
-    color: 'bg-sky text-teal',
-  },
-  {
-    icon: BookOpen,
-    title: 'Konfirmasi',
-    description: 'Minta rekan satu tim untuk mengkonfirmasi kontribusimu sebagai attestasi.',
-    color: 'bg-[#FFF4E5] text-[#B87333]',
-  },
-  {
-    icon: Share2,
-    title: 'Bagikan',
-    description: 'Tampilkan portofolio kontribusimu — publik atau hanya untuk yang kamu pilih.',
-    color: 'bg-[#FDECEA] text-coral',
-  },
-]
+import { ArrowRight, ArrowUpRight, BadgeCheck, Paperclip } from 'lucide-react'
+import { LanguageSelect } from '@/components/ui/LanguageSelect'
+import { useLanguage } from '@/contexts/LanguageContext'
 
 export default function LandingPage() {
+  const { t, locale } = useLanguage()
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Navbar */}
-      <nav className="border-b border-border bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <span className="font-manrope font-extrabold text-xl text-ink tracking-tight">
-            TR<span className="text-primary">ACE</span>
-          </span>
-          <div className="flex items-center gap-3">
-            <Link to="/dashboard" className="btn-secondary text-sm py-2 px-4">
-              Masuk
+    <div className="trace-landing">
+      <header className="landing-width landing-header">
+        <Link to="/" className="trace-wordmark" aria-label={t('TRACE, halaman utama', 'TRACE home')}>TRACE</Link>
+        <LanguageSelect />
+      </header>
+
+      <main>
+        <section className="landing-width landing-intro">
+          <div className="landing-copy">
+            <h1>{t('Catatan kontribusi proyek', 'Project contribution records')}</h1>
+            <p>{t(
+              'Simpan catatan pekerjaan, bukti, dan konfirmasi rekan di Solid Pod Anda. Pilih kontribusi yang ingin ditampilkan di portofolio.',
+              'Keep work records, evidence, and peer reviews in your Solid Pod. Choose which contributions to share in your portfolio.',
+            )}</p>
+            <Link to="/dashboard" className="btn-primary inline-flex items-center gap-3">
+              {t('Buka ruang kerja', 'Open workspace')} <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
-        </div>
-      </nav>
 
-      {/* Hero */}
-      <section className="max-w-6xl mx-auto px-6 pt-20 pb-16 text-center">
-        <div className="inline-flex items-center gap-2 bg-lavender text-primary text-sm font-semibold px-4 py-1.5 rounded-full mb-8">
-          <span className="w-2 h-2 rounded-full bg-primary inline-block" />
-          Berbasis Solid Pod — Data milikmu sepenuhnya
-        </div>
-        <h1 className="font-manrope font-extrabold text-5xl md:text-6xl text-ink leading-tight mb-6">
-          Your work should not disappear
-          <br />
-          <span className="text-primary">when a project ends.</span>
-        </h1>
-        <p className="text-ink-soft text-xl max-w-2xl mx-auto mb-10">
-          TRACE membantu kamu mendokumentasikan kontribusi nyata dalam setiap proyek —
-          lengkap dengan bukti dan konfirmasi dari rekan tim, tersimpan di Solid Pod milikmu sendiri.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Link to="/dashboard" className="btn-primary inline-flex items-center gap-2 text-base">
-            Mulai Catat Kontribusi
-            <ArrowRight className="w-5 h-5" />
-          </Link>
-          <a
-            href="https://solidproject.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary text-base"
-          >
-            Apa itu Solid Pod?
-          </a>
-        </div>
-      </section>
+          <figure className="landing-record">
+            <figcaption>{t('Contoh kontribusi', 'Sample contribution')}</figcaption>
+            <article>
+              <div className="landing-record-meta">
+                <span>{t('Proyek Sistem Perpustakaan', 'Library System Project')}</span>
+                <time dateTime="2026-11-18">{new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-11-18'))}</time>
+              </div>
+              <h2>{t('Merancang alur peminjaman buku', 'Designing the book checkout flow')}</h2>
+              <p>{t('Menyederhanakan formulir peminjaman dan menguji alurnya bersama tim.', 'Simplified the checkout form and tested the flow with the team.')}</p>
+              <ul>
+                <li><Paperclip size={18} aria-hidden="true" /><span>{t('Bukti terlampir', 'Evidence attached')}<small>{t('Prototipe formulir peminjaman', 'Checkout form prototype')}</small></span></li>
+                <li><BadgeCheck size={18} aria-hidden="true" /><span>{t('Dikonfirmasi rekan', 'Confirmed by a teammate')}<small>{t('Rekan meninjau desain dan hasil uji.', 'A teammate reviewed the design and test results.')}</small></span></li>
+              </ul>
+            </article>
+          </figure>
+        </section>
 
-      {/* How it works */}
-      <section className="bg-surface border-t border-border py-20">
-        <div className="max-w-6xl mx-auto px-6">
-          <h2 className="font-manrope font-bold text-3xl text-ink text-center mb-4">
-            Cara Kerja
-          </h2>
-          <p className="text-muted text-center mb-12">
-            Empat langkah sederhana untuk membangun rekam jejak kontribusimu.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {steps.map((step, index) => {
-              const Icon = step.icon
-              return (
-                <div key={step.title} className="card p-6 flex flex-col gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${step.color}`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-muted text-sm font-semibold">0{index + 1}</span>
-                  </div>
-                  <h3 className="font-manrope font-bold text-lg text-ink">{step.title}</h3>
-                  <p className="text-muted text-sm leading-relaxed">{step.description}</p>
-                </div>
-              )
-            })}
+        <section className="landing-width landing-privacy" aria-labelledby="landing-privacy-title">
+          <div>
+            <h2 id="landing-privacy-title">{t('Tersimpan di Solid Pod Anda', 'Stored in your Solid Pod')}</h2>
+            <p>{t('Anda mengatur siapa yang dapat membaca catatan dan bukti yang Anda bagikan.', 'You control who can read the records and evidence you share.')}</p>
           </div>
-        </div>
-      </section>
+          <a href="https://solidproject.org" target="_blank" rel="noopener noreferrer">
+            {t('Kenali Solid Pod', 'Learn about Solid Pods')} <ArrowUpRight size={17} aria-hidden="true" />
+          </a>
+        </section>
+      </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-8 text-center text-muted text-sm">
-        <p>
-          TRACE &mdash; Platform Based Software Engineering, Semester 5 &bull;{' '}
-          Dhimas Putra Sulistio &amp; Maulana Faris Al Ghifari
-        </p>
+      <footer className="landing-width landing-footer">
+        <span>Platform Based Software Engineering · UGM</span>
+        <span>Dhimas Putra Sulistio &amp; Maulana Faris Al Ghifari</span>
       </footer>
     </div>
   )

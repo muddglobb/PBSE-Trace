@@ -1,0 +1,218 @@
+{
+  "320": {
+    "requests": [
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      }
+    ],
+    "errors": [],
+    "bounds": {
+      "x": 16,
+      "y": 19,
+      "width": 288,
+      "height": 702
+    },
+    "cycles": [
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      },
+      {
+        "insideDialog": true,
+        "tag": "PRE",
+        "text": "Isi JSON-LD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "Uji di validator.schema.org"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Salin JSON-LD"
+      },
+      {
+        "insideDialog": false,
+        "tag": "BODY",
+        "text": "TRACESchema.org JSON-LDCetak / Simpan PD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "DIALOG",
+        "text": "Schema.org JSON-LDPortofolio QASumber So"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Tutup"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      }
+    ],
+    "copy": true,
+    "escape": true,
+    "restoredFocus": true
+  },
+  "390": {
+    "requests": [
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      }
+    ],
+    "errors": [],
+    "bounds": {
+      "x": 16,
+      "y": 19,
+      "width": 358,
+      "height": 806
+    },
+    "cycles": [
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      },
+      {
+        "insideDialog": true,
+        "tag": "PRE",
+        "text": "Isi JSON-LD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "Uji di validator.schema.org"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Salin JSON-LD"
+      },
+      {
+        "insideDialog": false,
+        "tag": "BODY",
+        "text": "TRACESchema.org JSON-LDCetak / Simpan PD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "DIALOG",
+        "text": "Schema.org JSON-LDPortofolio QASumber So"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Tutup"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      }
+    ],
+    "copy": true,
+    "escape": true,
+    "restoredFocus": true
+  },
+  "1440": {
+    "requests": [
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/portfolio.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      },
+      {
+        "url": "http://localhost:5173/fixture/work.ttl",
+        "method": "GET"
+      }
+    ],
+    "errors": [],
+    "bounds": {
+      "x": 336,
+      "y": 19,
+      "width": 768,
+      "height": 862
+    },
+    "cycles": [
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      },
+      {
+        "insideDialog": true,
+        "tag": "PRE",
+        "text": "Isi JSON-LD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "Uji di validator.schema.org"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Salin JSON-LD"
+      },
+      {
+        "insideDialog": false,
+        "tag": "BODY",
+        "text": "TRACESchema.org JSON-LDCetak / Simpan PD"
+      },
+      {
+        "insideDialog": true,
+        "tag": "DIALOG",
+        "text": "Schema.org JSON-LDPortofolio QASumber So"
+      },
+      {
+        "insideDialog": true,
+        "tag": "BUTTON",
+        "text": "Tutup"
+      },
+      {
+        "insideDialog": true,
+        "tag": "A",
+        "text": "http://localhost:5173/fixture/portfolio."
+      }
+    ],
+    "copy": true,
+    "escape": true,
+    "restoredFocus": true
+  }
+}

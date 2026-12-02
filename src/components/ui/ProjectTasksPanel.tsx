@@ -1,3 +1,6 @@
+import { categoryLabel } from '@/lib/categoryLabels'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage, type UiMessage } from '@/lib/uiMessages'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -41,19 +44,6 @@ interface ProjectTasksPanelProps {
   onContributionCreated?: () => void
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  research: 'Riset',
-  development: 'Pengembangan / Teknis',
-  design: 'Desain',
-  coordination: 'Koordinasi',
-  writing: 'Penulisan / Dokumentasi',
-  operations: 'Operasional',
-  analysis: 'Analisis Data',
-  communication: 'Komunikasi / Humas',
-  logistics: 'Logistik',
-  other: 'Lainnya',
-}
-
 function TaskStatusPill({
   status,
   hasSubmittedContribution,
@@ -61,34 +51,31 @@ function TaskStatusPill({
   status: TaskStatus
   hasSubmittedContribution: boolean
 }) {
+  const { t } = useLanguage()
   if (status === 'completed') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#DDF5EF] text-[#145E55]">
-        <CheckCircle2 className="w-3.5 h-3.5" />
-        Selesai
+        <CheckCircle2 className="w-3.5 h-3.5" />{t("Selesai", "Complete")}
       </span>
     )
   }
   if (hasSubmittedContribution) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#E1EDFF] text-[#214D71]">
-        <CheckCircle2 className="w-3.5 h-3.5" />
-        Kontribusi tercatat
+        <CheckCircle2 className="w-3.5 h-3.5" />{t("Kontribusi tercatat", "Contribution recorded")}
       </span>
     )
   }
   if (status === 'in-progress') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FFF1C7] text-[#694A08]">
-        <Clock className="w-3.5 h-3.5" />
-        Sedang dikerjakan
+        <Clock className="w-3.5 h-3.5" />{t("Sedang dikerjakan", "In progress")}
       </span>
     )
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[#F0EFF5] text-[#505267]">
-      <Circle className="w-3.5 h-3.5" />
-      Belum dikerjakan
+      <Circle className="w-3.5 h-3.5" />{t("Belum dikerjakan", "To do")}
     </span>
   )
 }
@@ -99,6 +86,7 @@ export function ProjectTasksPanel({
   teamContributions,
   onContributionCreated,
 }: ProjectTasksPanelProps) {
+  const { t, language, locale } = useLanguage()
   const { session, podUrl, webId } = useSolidAuth()
 
   const [tasks, setTasks] = useState<ProjectTask[]>([])
@@ -107,7 +95,7 @@ export function ProjectTasksPanel({
   )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<UiMessage | null>(null)
 
   // Assign task form state
   const [showAssignForm, setShowAssignForm] = useState(false)
@@ -281,8 +269,8 @@ export function ProjectTasksPanel({
       setTasks((prev) => prev.map((t) => (t.uri === updated.uri ? updated : t)))
       setMessage(
         nextStatus === 'completed'
-          ? `Tugas "${updated.title}" ditandai selesai (CompletedActionStatus).`
-          : `Status tugas "${updated.title}" diperbarui.`
+          ? [`Tugas "${updated.title}" ditandai selesai.`, `Task "${updated.title}" was marked complete.`]
+          : [`Status tugas "${updated.title}" diperbarui.`, `Status updated for task "${updated.title}".`]
       )
     } catch (err) {
       setError(describeSolidError(err, 'Gagal memperbarui status tugas di Pod.'))
@@ -291,7 +279,7 @@ export function ProjectTasksPanel({
 
   const handleDeleteTask = async (task: ProjectTask) => {
     if (!podUrl) return
-    if (!window.confirm(`Hapus tugas "${task.title}" dari Solid Pod kamu?`)) return
+    if (!window.confirm(t(`Hapus tugas "${task.title}" dari Solid Pod?`, `Delete task "${task.title}" from Solid Pod?`))) return
     setError(null)
     try {
       await deleteProjectTask(session, podUrl, project, task)
@@ -306,14 +294,10 @@ export function ProjectTasksPanel({
     <section className="card p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-manrope font-bold text-lg text-ink flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-primary" />
-            Tugas Proyek ({tasks.length})
+          <h2 className="font-bold text-lg text-ink flex items-center gap-2">
+            <ClipboardCheck className="w-5 h-5 text-primary" />{t("Tugas proyek (", "Project tasks (")}{tasks.length})
           </h2>
-          <p className="text-xs text-muted mt-0.5">
-            Delegasikan tugas (<code className="text-ink">schema:Action</code>) ke anggota proyek. Tekan{' '}
-            <strong>Selesaikan Tugas</strong> untuk langsung mengubahnya menjadi catatan kontribusi + bukti.
-          </p>
+          <p className="text-xs text-muted mt-0.5">{t('Berikan tugas kepada anggota proyek. Pilih Selesaikan tugas untuk mencatat kontribusi dan menambahkan bukti.', 'Assign a task to a project member. Choose Complete task to record a contribution and attach evidence.')}</p>
         </div>
 
         <button
@@ -321,15 +305,14 @@ export function ProjectTasksPanel({
           onClick={() => setShowAssignForm((v) => !v)}
           className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
         >
-          <Plus className="w-3.5 h-3.5" />
-          Beri Tugas
+          <Plus className="w-3.5 h-3.5" />{t("Beri tugas", "Assign task")}
         </button>
       </div>
 
       {error && <ErrorBanner message={error} onRetry={() => void loadTasksAndMembers()} />}
       {message && (
         <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
-          {message}
+          {translateMessage(message, language)}
         </div>
       )}
 
@@ -340,13 +323,12 @@ export function ProjectTasksPanel({
           className="rounded-xl border border-primary/30 bg-surface-subtle/50 p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-manrope font-semibold text-sm text-ink">
-              Delegasikan Tugas Baru
+            <h3 className="font-semibold text-sm text-ink">{t("Beri tugas", "Assign a task")}
             </h3>
             <button
               type="button"
               onClick={() => setShowAssignForm(false)}
-              aria-label="Tutup form tugas"
+              aria-label={t("Tutup formulir tugas", "Close task form")}
               className="p-1 rounded-lg text-muted hover:bg-surface"
             >
               <X className="w-4 h-4" />
@@ -355,8 +337,7 @@ export function ProjectTasksPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="task-assignee" className="block text-xs font-semibold text-ink mb-1">
-                Diberikan kepada (wajib)
+              <label htmlFor="task-assignee" className="block text-xs font-semibold text-ink mb-1">{t("Penerima tugas (wajib)", "Assignee (required)")}
               </label>
               <select
                 id="task-assignee"
@@ -366,15 +347,14 @@ export function ProjectTasksPanel({
               >
                 {assigneeOptions.map((opt) => (
                   <option key={opt.webId} value={opt.webId}>
-                    {opt.label}
+                    {opt.webId === webId ? t("Diri sendiri", "Myself") : opt.label}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label htmlFor="task-due" className="block text-xs font-semibold text-ink mb-1">
-                Tenggat waktu (opsional)
+              <label htmlFor="task-due" className="block text-xs font-semibold text-ink mb-1">{t("Tenggat waktu (opsional)", "Due date (optional)")}
               </label>
               <input
                 id="task-due"
@@ -387,8 +367,7 @@ export function ProjectTasksPanel({
           </div>
 
           <div>
-            <label htmlFor="task-title" className="block text-xs font-semibold text-ink mb-1">
-              Judul tugas (wajib)
+            <label htmlFor="task-title" className="block text-xs font-semibold text-ink mb-1">{t("Judul tugas (wajib)", "Task title (required)")}
             </label>
             <input
               id="task-title"
@@ -396,14 +375,13 @@ export function ProjectTasksPanel({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Desain poster seminar & siapkan materi publikasi"
+              placeholder={t("Contoh: Rancang poster seminar dan siapkan materi publikasi", "Example: Design the seminar poster and prepare the announcement")}
               className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-surface"
             />
           </div>
 
           <div>
-            <label htmlFor="task-desc" className="block text-xs font-semibold text-ink mb-1">
-              Rincian / ekspektasi hasil (wajib)
+            <label htmlFor="task-desc" className="block text-xs font-semibold text-ink mb-1">{t("Rincian dan hasil yang diharapkan (wajib)", "Expected work and outcome (required)")}
             </label>
             <textarea
               id="task-desc"
@@ -411,7 +389,7 @@ export function ProjectTasksPanel({
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Jelaskan hasil yang diharapkan agar penerima mudah mendokumentasikannya sebagai kontribusi."
+              placeholder={t("Jelaskan hasil yang perlu diserahkan penerima tugas.", "Describe what the assignee should deliver.")}
               className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-surface"
             />
           </div>
@@ -421,8 +399,7 @@ export function ProjectTasksPanel({
               type="button"
               onClick={() => setShowAssignForm(false)}
               className="btn-secondary text-xs py-2 px-3.5"
-            >
-              Batal
+            >{t("Batal", "Cancel")}
             </button>
             <button
               type="submit"
@@ -430,7 +407,7 @@ export function ProjectTasksPanel({
               className="btn-primary text-xs py-2 px-4 inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               {savingTask && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {savingTask ? 'Menyimpan ke Pod…' : 'Simpan Tugas'}
+              {savingTask ? t("Menyimpan ke Pod…", "Saving to Pod…") : t("Simpan tugas", "Save task")}
             </button>
           </div>
         </form>
@@ -439,12 +416,10 @@ export function ProjectTasksPanel({
       {/* Task List */}
       {loading ? (
         <div className="py-6 text-center text-sm text-muted flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-primary" />
-          Memuat tugas proyek…
+          <Loader2 className="w-4 h-4 animate-spin text-primary" />{t("Memuat tugas proyek…", "Loading project tasks…")}
         </div>
       ) : tasks.length === 0 ? (
-        <p className="text-sm text-muted text-center py-4">
-          Belum ada tugas yang didelegasikan di proyek ini.
+        <p className="text-sm text-muted text-center py-4">{t("Belum ada tugas di proyek ini.", "No tasks assigned in this project.")}
         </p>
       ) : (
         <div className="space-y-3">
@@ -467,24 +442,21 @@ export function ProjectTasksPanel({
                         status={task.status}
                         hasSubmittedContribution={Boolean(linkedContrib)}
                       />
-                      <span className="text-xs text-muted">
-                        Untuk:{' '}
+                      <span className="text-xs text-muted">{t("Untuk:", "Assigned to:")}{' '}
                         <strong className="text-ink">
-                          {isAssignee ? 'Kamu' : fallbackNameFromWebId(task.assigneeWebId)}
+                          {isAssignee ? t('Anda', 'You') : fallbackNameFromWebId(task.assigneeWebId)}
                         </strong>
                       </span>
-                      <span className="text-xs text-muted">
-                        • Dari:{' '}
-                        {isAssigner ? 'Kamu' : fallbackNameFromWebId(task.assignerWebId)}
+                      <span className="text-xs text-muted">{t("· Dari:", "· From:")}{' '}
+                        {isAssigner ? t('Anda', 'You') : fallbackNameFromWebId(task.assignerWebId)}
                       </span>
                     </div>
-                    <h3 className="font-manrope font-bold text-base text-ink">{task.title}</h3>
+                    <h3 className="font-bold text-base text-ink">{task.title}</h3>
                   </div>
 
                   {task.dueAt && (
                     <span className="inline-flex items-center gap-1 text-xs text-muted shrink-0">
-                      <Calendar className="w-3.5 h-3.5" />
-                      Tenggat {formatDate(task.dueAt)}
+                      <Calendar className="w-3.5 h-3.5" />{t("Tenggat ", "Due ")}{formatDate(task.dueAt, locale)}
                     </span>
                   )}
                 </div>
@@ -493,8 +465,7 @@ export function ProjectTasksPanel({
 
                 {resultUri && (
                   <div className="rounded-lg bg-surface-subtle px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-ink-soft">
-                      Hasil kontribusi:{' '}
+                    <span className="text-ink-soft">{t("Kontribusi terkait:", "Linked contribution:")}{' '}
                       <strong className="text-ink">
                         {linkedContrib?.title || 'Tercatat di Solid Pod'}
                       </strong>
@@ -503,16 +474,14 @@ export function ProjectTasksPanel({
                       <Link
                         to={`/contributions/detail?uri=${encodeURIComponent(linkedContrib.uri)}`}
                         className="text-primary font-semibold hover:underline"
-                      >
-                        Lihat Kontribusi →
+                      >{t("Lihat kontribusi", "View contribution")}
                       </Link>
                     ) : (
                       <Link
                         to={`/attest?uri=${encodeURIComponent(resultUri)}`}
                         className="text-primary font-semibold hover:underline inline-flex items-center gap-1"
                       >
-                        <BadgeCheck className="w-3.5 h-3.5" />
-                        Tinjau &amp; Konfirmasi
+                        <BadgeCheck className="w-3.5 h-3.5" />{t("Tinjau kontribusi", "Review contribution")}
                       </Link>
                     )}
                   </div>
@@ -527,8 +496,7 @@ export function ProjectTasksPanel({
                         onClick={() => handleOpenCompleteModal(task)}
                         className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Selesaikan Tugas
+                        <CheckCircle2 className="w-3.5 h-3.5" />{t("Selesaikan tugas", "Complete task")}
                       </button>
                     )}
 
@@ -539,8 +507,7 @@ export function ProjectTasksPanel({
                         onClick={() => void handleStatusChange(task, 'in-progress')}
                         className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1"
                       >
-                        <Play className="w-3 h-3" />
-                        Tandai Dikerjakan
+                        <Play className="w-3 h-3" />{t("Tandai sedang dikerjakan", "Mark in progress")}
                       </button>
                     )}
 
@@ -552,8 +519,7 @@ export function ProjectTasksPanel({
                         }
                         className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Tandai Tugas Selesai
+                        <CheckCircle2 className="w-3.5 h-3.5" />{t("Tandai tugas selesai", "Mark task complete")}
                       </button>
                     )}
                   </div>
@@ -571,10 +537,9 @@ export function ProjectTasksPanel({
                       <button
                         type="button"
                         onClick={() => void handleDeleteTask(task)}
-                        className="inline-flex items-center gap-1 text-xs text-muted hover:text-coral"
+                        className="inline-flex items-center gap-1 text-xs text-muted hover:text-danger-ink"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Hapus
+                        <Trash2 className="w-3.5 h-3.5" />{t("Hapus", "Delete")}
                       </button>
                     )}
                   </div>
@@ -599,17 +564,15 @@ export function ProjectTasksPanel({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="complete-task-title" className="font-manrope font-bold text-lg text-ink">
-                  Selesaikan Tugas &amp; Catat Kontribusi
+                <h3 id="complete-task-title" className="font-bold text-lg text-ink">{t("Selesaikan tugas dan catat kontribusi", "Complete task and record contribution")}
                 </h3>
-                <p className="text-xs text-muted mt-0.5">
-                  Tugas ini akan langsung tersimpan sebagai <code className="text-ink">schema:CreativeWork</code> di Solid Pod kamu dan tampil di Kontribusi Rekan Tim.
+                <p className="text-xs text-muted mt-0.5">{t("Pekerjaan Anda disimpan sebagai ", "Your work will be saved as a ")}<code className="text-ink">schema:CreativeWork</code>{t(" di Solid Pod Anda dan muncul di Kontribusi rekan.", " in your Solid Pod and listed under Team contributions.")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCompletingTask(null)}
-                aria-label="Tutup modal"
+                aria-label={t("Tutup dialog", "Close dialog")}
                 className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle"
               >
                 <X className="w-4 h-4" />
@@ -617,8 +580,7 @@ export function ProjectTasksPanel({
             </div>
 
             <div>
-              <label htmlFor="complete-title" className="block text-xs font-semibold text-ink mb-1">
-                Judul kontribusi (wajib)
+              <label htmlFor="complete-title" className="block text-xs font-semibold text-ink mb-1">{t("Judul kontribusi (wajib)", "Contribution title (required)")}
               </label>
               <input
                 id="complete-title"
@@ -631,8 +593,7 @@ export function ProjectTasksPanel({
             </div>
 
             <div>
-              <label htmlFor="complete-cat" className="block text-xs font-semibold text-ink mb-1">
-                Kategori kontribusi
+              <label htmlFor="complete-cat" className="block text-xs font-semibold text-ink mb-1">{t("Kategori kontribusi", "Contribution category")}
               </label>
               <select
                 id="complete-cat"
@@ -644,15 +605,14 @@ export function ProjectTasksPanel({
               >
                 {CONTRIBUTION_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {CATEGORY_LABELS[cat] || cat}
+                    {categoryLabel(cat, language)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label htmlFor="complete-desc" className="block text-xs font-semibold text-ink mb-1">
-                Apa yang sudah kamu kerjakan? (wajib)
+              <label htmlFor="complete-desc" className="block text-xs font-semibold text-ink mb-1">{t("Pekerjaan yang Anda selesaikan (wajib)", "What work did you complete? (required)")}
               </label>
               <textarea
                 id="complete-desc"
@@ -665,35 +625,33 @@ export function ProjectTasksPanel({
             </div>
 
             <div>
-              <label htmlFor="complete-output" className="block text-xs font-semibold text-ink mb-1">
-                Output / hasil nyata (opsional)
+              <label htmlFor="complete-output" className="block text-xs font-semibold text-ink mb-1">{t("Hasil pekerjaan (opsional)", "Outcome (optional)")}
               </label>
               <input
                 id="complete-output"
                 type="text"
                 value={contribOutput}
                 onChange={(e) => setContribOutput(e.target.value)}
-                placeholder="Contoh: Poster final PNG & file desain Figma siap publikasi"
+                placeholder={t("Contoh: Poster PNG final dan berkas desain Figma", "Example: Final poster PNG and Figma source file")}
                 className="w-full text-sm border border-border rounded-xl px-3.5 py-2 bg-surface"
               />
             </div>
 
             <div className="rounded-xl bg-surface-subtle p-3.5 space-y-2.5">
-              <p className="text-xs font-semibold text-ink">
-                Lampirkan link bukti sekarang (opsional)
+              <p className="text-xs font-semibold text-ink">{t("Lampirkan tautan bukti (opsional)", "Attach evidence link (optional)")}
               </p>
               <input
                 type="text"
                 value={evidenceName}
                 onChange={(e) => setEvidenceName(e.target.value)}
-                placeholder="Nama bukti (contoh: Desain Figma Poster)"
+                placeholder={t("Judul bukti, misalnya desain poster di Figma", "Evidence title, e.g. Poster design in Figma")}
                 className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
               />
               <input
                 type="url"
                 value={evidenceUrl}
                 onChange={(e) => setEvidenceUrl(e.target.value)}
-                placeholder="https://github.com/... atau https://figma.com/..."
+                placeholder={t("https://github.com/... atau https://figma.com/...", "https://github.com/... or https://figma.com/...")}
                 className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
               />
               {evidenceUrl.trim() && (
@@ -701,7 +659,7 @@ export function ProjectTasksPanel({
                   type="text"
                   value={evidenceDesc}
                   onChange={(e) => setEvidenceDesc(e.target.value)}
-                  placeholder="Deskripsi singkat bukti"
+                  placeholder={t("Deskripsi singkat bukti", "Short evidence description")}
                   className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
                 />
               )}
@@ -712,8 +670,7 @@ export function ProjectTasksPanel({
                 type="button"
                 onClick={() => setCompletingTask(null)}
                 className="btn-secondary text-xs py-2 px-4"
-              >
-                Batal
+              >{t("Batal", "Cancel")}
               </button>
               <button
                 type="submit"
@@ -721,7 +678,7 @@ export function ProjectTasksPanel({
                 className="btn-primary text-xs py-2 px-4 inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 {submittingComplete && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                {submittingComplete ? 'Menyimpan Kontribusi…' : 'Simpan & Selesaikan Tugas'}
+                {submittingComplete ? t("Menyimpan kontribusi…", "Saving contribution…") : t("Simpan dan selesaikan tugas", "Save and complete task")}
               </button>
             </div>
           </form>

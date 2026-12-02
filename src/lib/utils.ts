@@ -19,6 +19,7 @@ export function formatDate(isoString: string, locale = 'id-ID'): string {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(isoString) ? 'UTC' : undefined,
   })
 }
 
@@ -27,7 +28,7 @@ export function formatDate(isoString: string, locale = 'id-ID'): string {
  */
 export function formatDateRange(startedAt: string, endedAt?: string, locale = 'id-ID'): string {
   const start = formatDate(startedAt, locale)
-  if (!endedAt) return `${start} – Sekarang`
+  if (!endedAt) return `${start} – ${locale.startsWith('en') ? 'Present' : 'Sekarang'}`
   if (startedAt === endedAt) return start
   return `${start} – ${formatDate(endedAt, locale)}`
 }

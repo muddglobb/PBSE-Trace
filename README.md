@@ -175,7 +175,7 @@ Your data is stored as 100% Schema.org RDF Turtle at:
 
 - [x] Project scaffold, design system & AppShell navigation
 - [x] Solid Pod authentication, `pim:storage` Pod discovery, profile read & Type Index registration
-- [x] 100% `https://schema.org/` RDF Turtle serialization + JSON-LD inspection & export
+- [x] 100% `https://schema.org/` RDF Turtle serialization and per-record JSON-LD preview
 - [x] Create, view, archive & manage Projects (`schema:Project`)
 - [x] Log & manage Contributions (`schema:CreativeWork`)
 - [x] Attach Evidence — external URLs (`schema:DigitalDocument`) & Pod file uploads (`schema:MediaObject`)

@@ -1,3 +1,6 @@
+import { categoryLabel } from '@/lib/categoryLabels'
+import { translateMessage, type UiMessage } from '@/lib/uiMessages'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -23,6 +26,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell'
 import {
   AttestationStatusBadge,
+  LinkedReviewBadge,
   EvidenceCountBadge,
   VisibilityBadge,
 } from '@/components/ui/StatusBadge'
@@ -53,6 +57,7 @@ import { fallbackNameFromWebId, formatDateRange } from '@/lib/utils'
 import type { Project, ResourceAccessSummary, Visibility } from '@/types'
 
 export default function ProjectDetailPage() {
+  const { t, locale, language } = useLanguage()
   const [searchParams] = useSearchParams()
   const uri = searchParams.get('uri') || ''
   const { session, podUrl, webId, isLoggedIn, podReady } = useSolidAuth()
@@ -66,7 +71,7 @@ export default function ProjectDetailPage() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const [actionMessage, setActionMessage] = useState<UiMessage | null>(null)
   const [showJsonLd, setShowJsonLd] = useState(false)
 
   // Invite member form state
@@ -260,7 +265,7 @@ export default function ProjectDetailPage() {
       setProject(updated)
       const acl = await getResourceAccessSummary(session, updated.uri).catch(() => null)
       setAccessSummary(acl)
-      setActionMessage(`Akses anggota ${webIdToRemove} telah dicabut dari proyek dan feed kontribusi.`)
+      setActionMessage([`Akses baca ${webIdToRemove} ke proyek dan catatan tim dicabut.`, `${webIdToRemove} no longer has read access to the project and contribution feed.`])
     } catch (err) {
       setError(describeSolidError(err, 'Gagal mencabut anggota dari proyek.'))
     }
@@ -279,8 +284,7 @@ export default function ProjectDetailPage() {
           to="/projects"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali ke Proyek
+          <ArrowLeft className="w-4 h-4" />{t("Kembali ke proyek", "Back to projects")}
         </Link>
       </div>
 
@@ -288,8 +292,7 @@ export default function ProjectDetailPage() {
         <PodConnectPrompt />
       ) : loading ? (
         <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary" />
-          Memuat detail proyek dari Solid Pod…
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat detail proyek dari Solid Pod…", "Loading project details…")}
         </div>
       ) : !project ? (
         <ErrorBanner message={error || 'URI proyek tidak valid.'} />
@@ -298,37 +301,33 @@ export default function ProjectDetailPage() {
           {error && <ErrorBanner message={error} onRetry={() => void loadProject()} />}
           {actionMessage && (
             <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
-              {actionMessage}
+              {translateMessage(actionMessage, language)}
             </div>
           )}
-
-          {/* Project Header Card */}
-          <div className="card p-6">
+          <div className="record-sheet">
             <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-primary bg-lavender px-2.5 py-0.5 rounded-full">
-                    {project.category}
+                  <span className="text-xs font-semibold text-primary bg-lavender px-2.5 py-0.5 rounded">
+                    {categoryLabel(project.category, language)}
                   </span>
                   <VisibilityBadge visibility={project.visibility} />
                   {isJoinedCopy && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded-full">
-                      <Users className="w-3 h-3" />
-                      Proyek Bersama (Joined)
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded">
+                      <Users className="w-3 h-3" />{t("Proyek bersama", "Shared project")}
                     </span>
                   )}
                   {project.status === 'Archived' && (
-                    <span className="text-xs font-medium bg-surface-subtle text-muted px-2.5 py-0.5 rounded-full">
-                      Diarsipkan
+                    <span className="text-xs font-medium bg-surface-subtle text-muted px-2.5 py-0.5 rounded">{t("Diarsipkan", "Archived")}
                     </span>
                   )}
                 </div>
-                <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">
+                <h1 className="trace-title">
                   {project.title}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowJsonLd(true)}
@@ -341,8 +340,7 @@ export default function ProjectDetailPage() {
                   to={`/contributions?new=1&project=${encodeURIComponent(project.thingUri)}`}
                   className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Tambah Kontribusi
+                  <Plus className="w-3.5 h-3.5" />{t("Catat kontribusi", "Record contribution")}
                 </Link>
               </div>
             </div>
@@ -351,23 +349,20 @@ export default function ProjectDetailPage() {
 
             <div className="flex flex-wrap gap-5 text-xs text-muted pt-4 border-t border-border">
               <span className="inline-flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 text-primary" />
-                Peran kamu: <strong className="text-ink">{project.role}</strong>
+                <UserCheck className="w-4 h-4 text-primary" />{t("Peran Anda: ", "Your role: ")}<strong className="text-ink">{project.role}</strong>
               </span>
               {project.organizationName && (
-                <span>
-                  Organisasi: <strong className="text-ink">{project.organizationName}</strong>
+                <span>{t("Organisasi: ", "Organisation: ")}<strong className="text-ink">{project.organizationName}</strong>
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-primary" />
-                {formatDateRange(project.startedAt, project.endedAt)}
+                {formatDateRange(project.startedAt, project.endedAt, locale)}
               </span>
             </div>
 
             {isJoinedCopy && project.sharedSourceUri && (
-              <div className="mt-4 rounded-xl bg-surface-subtle p-3 text-xs text-muted">
-                Terhubung ke proyek induk (<code className="text-ink">schema:sameAs</code>):{' '}
+              <div className="mt-4 rounded-xl bg-surface-subtle p-3 text-xs text-muted">{t("Tertaut ke proyek induk (", "Linked to original project (")}<code className="text-ink">schema:sameAs</code>):{' '}
                 <span className="font-mono text-ink-soft break-all">{project.sharedSourceUri}</span>
               </div>
             )}
@@ -377,18 +372,15 @@ export default function ProjectDetailPage() {
           <section className="card p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-manrope font-bold text-lg text-ink flex items-center gap-2">
-                  <Users className="w-5 h-5 text-primary" />
-                  Anggota Tim & Akses Bergabung
+                <h2 className="font-bold text-lg text-ink flex items-center gap-2">
+                  <Users className="w-5 h-5 text-primary" />{t("Anggota tim dan akses proyek", "Team members and project access")}
                 </h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Semua anggota yang terhubung pada proyek ini dapat saling melihat kontribusi proyek melalui feed <code className="text-ink">schema:Collection</code> di Pod masing-masing.
+                <p className="text-xs text-muted mt-0.5">{t('Anggota dapat melihat kontribusi yang dibagikan ke proyek ini dari Solid Pod masing-masing.', 'Members can view contributions shared to this project from each teammate’s Solid Pod.')}
                 </p>
               </div>
               {accessSummary && !isJoinedCopy && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-surface-subtle text-ink-soft">
-                  <Shield className="w-3.5 h-3.5 text-primary" />
-                  ACL Publik: {accessSummary.isPublicRead ? 'Aktif (Read)' : 'Nonaktif'}
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded bg-surface-subtle text-ink-soft">
+                  <Shield className="w-3.5 h-3.5 text-primary" />{t("Akses proyek ", "Project access ")}{accessSummary.isPublicRead ? t('Terbuka', 'Enabled') : t('Tertutup', 'Disabled')}
                 </span>
               )}
             </div>
@@ -401,20 +393,20 @@ export default function ProjectDetailPage() {
                     {
                       value: 'private',
                       icon: Lock,
-                      title: 'Privat',
-                      desc: 'Hanya kamu yang bisa mengakses proyek ini.',
+                      title: t("Privat", "Private"),
+                      desc: t("Hanya Anda yang dapat mengakses proyek ini.", "Only you can access this project."),
                     },
                     {
                       value: 'collaborator',
                       icon: Users,
-                      title: 'Khusus Diundang',
-                      desc: 'Hanya WebID anggota yang diundang yang bisa bergabung & melihat kontribusi tim.',
+                      title: t("Khusus undangan", "Invite only"),
+                      desc: t("Anggota yang diundang dapat bergabung dan melihat kontribusi tim.", "Invited members can join and view team contributions."),
                     },
                     {
                       value: 'public',
                       icon: Globe,
-                      title: 'Terbuka via Link',
-                      desc: 'Siapa saja yang punya link undangan bisa bergabung.',
+                      title: t("Terbuka lewat tautan", "Open by link"),
+                      desc: t("Siapa pun yang memiliki tautan undangan dapat bergabung.", "Anyone with the invitation link can join."),
                     },
                   ] as const
                 ).map((opt) => {
@@ -447,15 +439,14 @@ export default function ProjectDetailPage() {
             {canShareInvite && (
               <div className="rounded-xl bg-lavender/50 border border-primary/20 p-4 space-y-2">
                 <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5" />
-                  Link Undangan Bergabung ke Proyek
+                  <Link2 className="w-3.5 h-3.5" />{t("Tautan undangan proyek", "Project invitation link")}
                 </p>
                 <p className="text-xs text-ink-soft">
                   {project.visibility === 'public'
-                    ? 'Siapa pun yang memiliki Solid Pod dapat membuka link ini dan klik "Gabung Proyek". Tambahkan juga WebID anggota di bawah agar kontribusi mereka muncul di daftar Kontribusi Rekan Tim.'
-                    : 'Anggota yang WebID-nya sudah ditambahkan di bawah dapat membuka link ini untuk bergabung dan saling melihat kontribusi.'}
+                    ? t("Siapa pun yang memiliki Solid Pod dapat bergabung lewat tautan ini. Tambahkan WebID anggota agar pekerjaannya muncul di Kontribusi rekan.", "Anyone with a Solid Pod can use this link to join. Add their WebID below to see their work under Team contributions.")
+                    : t("Anggota dengan WebID yang tercantum dapat bergabung lewat tautan ini dan melihat kontribusi satu sama lain.", "Members whose WebIDs appear below can join using this link and view each other’s contributions.")}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <code className="text-[11px] font-mono bg-surface border border-border rounded-lg px-3 py-2 flex-1 break-all">
                     {inviteLink}
                   </code>
@@ -469,7 +460,7 @@ export default function ProjectDetailPage() {
                     className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shrink-0"
                   >
                     {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedInvite ? 'Tersalin' : 'Salin Link'}
+                    {copiedInvite ? t("Tersalin", "Copied") : t("Salin tautan", "Copy link")}
                   </button>
                 </div>
               </div>
@@ -481,9 +472,8 @@ export default function ProjectDetailPage() {
                 onSubmit={handleInviteMember}
                 className="rounded-xl border border-border p-4 space-y-3"
               >
-                <h3 className="font-manrope font-semibold text-sm text-ink flex items-center gap-2">
-                  <UserPlus className="w-4 h-4 text-primary" />
-                  Undang Anggota via Solid WebID
+                <h3 className="font-semibold text-sm text-ink flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-primary" />{t("Undang anggota lewat Solid WebID", "Invite by Solid WebID")}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
@@ -498,7 +488,7 @@ export default function ProjectDetailPage() {
                     type="text"
                     value={memberRole}
                     onChange={(e) => setMemberRole(e.target.value)}
-                    placeholder="Peran (mis. Anggota / Desain)"
+                    placeholder={t("Peran, misalnya anggota atau desainer", "Role, e.g. team member or designer")}
                     className="text-xs border border-border rounded-lg px-3 py-2 bg-surface"
                   />
                 </div>
@@ -508,8 +498,7 @@ export default function ProjectDetailPage() {
                     disabled={inviting}
                     className="btn-secondary text-xs py-2 px-4 inline-flex items-center gap-1.5"
                   >
-                    {inviting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Tambah Anggota & Beri Akses Baca
+                    {inviting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{t("Tambah anggota dan beri akses baca", "Add member and grant read access")}
                   </button>
                 </div>
               </form>
@@ -518,8 +507,7 @@ export default function ProjectDetailPage() {
             {/* Member List */}
             {project.members.length > 0 && (
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Rekan Tim Tercatat ({project.members.length})
+                <h3 className="text-xs font-semibold text-muted">{t("Anggota tercatat (", "Listed members (")}{project.members.length})
                 </h3>
                 <ul className="space-y-2">
                   {project.members.map((m) => (
@@ -538,10 +526,9 @@ export default function ProjectDetailPage() {
                         <button
                           type="button"
                           onClick={() => void handleRemoveMember(m.webId)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-coral hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-danger-ink hover:underline shrink-0"
                         >
-                          <UserX className="w-3.5 h-3.5" />
-                          Cabut
+                          <UserX className="w-3.5 h-3.5" />{t("Cabut akses", "Revoke access")}
                         </button>
                       )}
                     </li>
@@ -562,31 +549,28 @@ export default function ProjectDetailPage() {
           {/* My Contributions in this project */}
           <section>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="font-manrope font-bold text-lg text-ink">
-                Kontribusi Kamu dalam Proyek Ini ({projectContributions.length})
+              <h2 className="font-bold text-lg text-ink">{t("Kontribusi Anda (", "Your contributions (")}{projectContributions.length})
               </h2>
               {syncingFeed && (
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                  Menyinkronkan ke rekan tim…
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />{t("Menyinkronkan catatan tim…", "Syncing team feed…")}
                 </span>
               )}
             </div>
 
             {loadingContribs ? (
-              <div className="card p-8 text-center text-sm text-muted">Memuat kontribusi…</div>
+              <div className="card p-8 text-center text-sm text-muted">{t("Memuat kontribusi…", "Loading contributions…")}</div>
             ) : projectContributions.length === 0 ? (
               <EmptyState
                 icon={<FileText className="w-11 h-11 text-border" />}
-                title="Belum ada kontribusi kamu di proyek ini"
-                description="Catat pekerjaan spesifik yang kamu lakukan agar rekam jejak kontribusimu terdokumentasi dan dapat dilihat rekan satu proyek."
+                title={t("Belum ada kontribusi Anda di proyek ini", "You haven’t recorded a contribution in this project")}
+                description={t("Catat pekerjaan yang Anda selesaikan agar dapat dilihat rekan satu proyek.", "Record work you completed so teammates can view it.")}
                 action={
                   <Link
                     to={`/contributions?new=1&project=${encodeURIComponent(project.thingUri)}`}
                     className="btn-primary text-sm inline-flex items-center gap-2"
                   >
-                    <Plus className="w-4 h-4" />
-                    Catat Kontribusi Pertama
+                    <Plus className="w-4 h-4" />{t("Catat kontribusi pertama", "Record your first contribution")}
                   </Link>
                 }
               />
@@ -599,18 +583,15 @@ export default function ProjectDetailPage() {
                     className="card p-5 block hover:border-primary/40 transition-colors"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 mb-1.5">
-                      <h3 className="font-manrope font-bold text-base text-ink">{c.title}</h3>
+                      <h3 className="font-bold text-base text-ink">{c.title}</h3>
                       <span className="text-xs text-muted">
-                        {formatDateRange(c.startedAt, c.endedAt)}
+                        {formatDateRange(c.startedAt, c.endedAt, locale)}
                       </span>
                     </div>
                     <p className="text-sm text-ink-soft line-clamp-2 mb-3">{c.description}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <EvidenceCountBadge count={c.evidenceUris.length} />
-                      <AttestationStatusBadge
-                        response={c.attestationUris.length > 0 ? 'confirmed' : 'none'}
-                        count={c.attestationUris.length}
-                      />
+                      <LinkedReviewBadge count={c.attestationUris.length} />
                       <VisibilityBadge visibility={c.visibility} />
                     </div>
                   </Link>
@@ -624,12 +605,10 @@ export default function ProjectDetailPage() {
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-manrope font-bold text-lg text-ink flex items-center gap-2">
-                    <Users className="w-5 h-5 text-teal" />
-                    Kontribusi Rekan Tim ({teamContributions.length})
+                  <h2 className="font-bold text-lg text-ink flex items-center gap-2">
+                    <Users className="w-5 h-5 text-teal" />{t("Kontribusi rekan (", "Team contributions (")}{teamContributions.length})
                   </h2>
-                  <p className="text-xs text-muted">
-                    Dibaca langsung dari Solid Pod masing-masing anggota tim pada proyek ini.
+                  <p className="text-xs text-muted">{t("Dibaca dari Solid Pod setiap anggota proyek.", "Loaded from each team member’s Solid Pod.")}
                   </p>
                 </div>
                 <button
@@ -638,19 +617,16 @@ export default function ProjectDetailPage() {
                   onClick={() => void loadTeamFeed(project)}
                   className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />
-                  Muat Ulang
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />{t("Muat ulang", "Refresh")}
                 </button>
               </div>
 
               {loadingTeam ? (
                 <div className="card p-8 text-center text-sm text-muted flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                  Membaca kontribusi dari Solid Pod rekan tim…
+                  <Loader2 className="w-4 h-4 animate-spin text-primary" />{t("Memuat kontribusi dari Solid Pod rekan…", "Loading contributions from teammates’ Solid Pods…")}
                 </div>
               ) : teamContributions.length === 0 ? (
-                <div className="card p-8 text-center text-sm text-muted">
-                  Belum ada kontribusi yang dicatat oleh rekan tim pada proyek ini.
+                <div className="card p-8 text-center text-sm text-muted">{t("Rekan belum mencatat kontribusi untuk proyek ini.", "Teammates haven’t recorded contributions for this project yet.")}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -662,16 +638,16 @@ export default function ProjectDetailPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-2 mb-1">
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded">
                                 {item.authorName}
                                 {item.authorRole ? ` • ${item.authorRole}` : ''}
                               </span>
-                              <span className="text-xs text-muted capitalize">{c.category}</span>
+                              <span className="text-xs text-muted capitalize">{categoryLabel(c.category, language)}</span>
                             </div>
-                            <h3 className="font-manrope font-bold text-base text-ink">{c.title}</h3>
+                            <h3 className="font-bold text-base text-ink">{c.title}</h3>
                           </div>
                           <span className="text-xs text-muted">
-                            {formatDateRange(c.startedAt, c.endedAt)}
+                            {formatDateRange(c.startedAt, c.endedAt, locale)}
                           </span>
                         </div>
 
@@ -681,7 +657,7 @@ export default function ProjectDetailPage() {
 
                         {c.outputSummary && (
                           <div className="rounded-lg bg-surface-subtle p-3 text-xs text-ink">
-                            <span className="font-semibold text-muted">Output: </span>
+                            <span className="font-semibold text-muted">{t("Hasil: ", "Outcome: ")}</span>
                             {c.outputSummary}
                           </div>
                         )}
@@ -711,8 +687,7 @@ export default function ProjectDetailPage() {
                             to={`/attest?uri=${encodeURIComponent(c.uri)}`}
                             className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
                           >
-                            <BadgeCheck className="w-3.5 h-3.5 text-primary" />
-                            Tinjau &amp; Konfirmasi
+                            <BadgeCheck className="w-3.5 h-3.5 text-primary" />{t("Tinjau kontribusi", "Review contribution")}
                           </Link>
                         </div>
                       </article>

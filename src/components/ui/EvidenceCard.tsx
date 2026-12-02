@@ -1,3 +1,5 @@
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage } from '@/lib/uiMessages'
 import { useState } from 'react'
 import { Download, ExternalLink, FileText, Link2, Loader2, Trash2 } from 'lucide-react'
 import { extractHostname, formatDate } from '@/lib/utils'
@@ -20,6 +22,7 @@ export function EvidenceCard({
   onTogglePublic,
   readOnly = false,
 }: EvidenceCardProps) {
+  const { locale, language, t } = useLanguage()
   const [opening, setOpening] = useState(false)
   const [openError, setOpenError] = useState<string | null>(null)
 
@@ -39,7 +42,7 @@ export function EvidenceCard({
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4 flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-sky text-teal flex items-center justify-center shrink-0">
             {evidence.kind === 'file' ? (
@@ -49,13 +52,13 @@ export function EvidenceCard({
             )}
           </div>
           <div className="min-w-0">
-            <h4 className="font-manrope font-semibold text-sm text-ink break-words">
+            <h4 className="font-semibold text-sm text-ink break-words">
               {evidence.name}
             </h4>
             <p className="text-xs text-muted mt-0.5">
               {evidence.kind === 'file'
-                ? `${evidence.mediaType || 'File di Solid Pod'} • Diunggah ${formatDate(evidence.uploadedAt)}`
-                : `${extractHostname(evidence.externalUrl || '')} • Ditautkan ${formatDate(evidence.uploadedAt)}`}
+                ? `${evidence.mediaType || t("Berkas di Solid Pod", "Solid Pod file")} · ${t("Diunggah", "Uploaded")} ${formatDate(evidence.uploadedAt, locale)}`
+                : `${extractHostname(evidence.externalUrl || '')} · ${t("Ditautkan", "Linked")} ${formatDate(evidence.uploadedAt, locale)}`}
             </p>
           </div>
         </div>
@@ -67,7 +70,7 @@ export function EvidenceCard({
         <p className="text-sm text-ink-soft leading-relaxed">{evidence.description}</p>
       )}
 
-      {openError && <p className="text-xs text-coral">{openError}</p>}
+      {openError && <p className="text-xs text-danger-ink">{translateMessage(openError, language)}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
         <div className="flex items-center gap-2">
@@ -76,9 +79,8 @@ export function EvidenceCard({
               href={evidence.externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >
-              Buka di {extractHostname(evidence.externalUrl)}
+              className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+            >{t("Buka di ", "Open on ")}{extractHostname(evidence.externalUrl)}
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           ) : (
@@ -86,14 +88,14 @@ export function EvidenceCard({
               type="button"
               onClick={handleOpenFile}
               disabled={opening}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-60"
             >
               {opening ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              {opening ? 'Mengambil dari Pod…' : 'Buka / Unduh File'}
+              {opening ? t("Memuat dari Pod…", "Loading from Pod…") : t("Buka atau unduh berkas", "Open or download file")}
             </button>
           )}
         </div>
@@ -104,19 +106,18 @@ export function EvidenceCard({
               <button
                 type="button"
                 onClick={() => onTogglePublic(evidence)}
-                className="text-xs font-medium text-muted hover:text-primary"
+                className="min-h-11 text-xs font-medium text-muted hover:text-primary"
               >
-                {evidence.visibility === 'public' ? 'Jadikan Privat' : 'Izinkan Publik'}
+                {evidence.visibility === 'public' ? t("Jadikan privat", "Make private") : t("Buka akses publik", "Allow public access")}
               </button>
             )}
             {onDelete && (
               <button
                 type="button"
                 onClick={() => onDelete(evidence)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-coral"
+                className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted hover:text-danger-ink"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Hapus
+                <Trash2 className="w-3.5 h-3.5" />{t("Hapus", "Delete")}
               </button>
             )}
           </div>

@@ -1,16 +1,15 @@
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage, type UiMessage } from '@/lib/uiMessages'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
-  Download,
   ExternalLink,
-  FolderTree,
   Globe,
   Loader2,
   Lock,
   Plug,
   RefreshCw,
-  Settings,
   Shield,
   Unplug,
   UserX,
@@ -26,7 +25,6 @@ import {
   setResourceAgentRead,
   setResourcePublicRead,
 } from '@/lib/solid'
-import { exportAllToJsonLd } from '@/lib/jsonld'
 import { fallbackNameFromWebId } from '@/lib/utils'
 import { listProjects } from '@/services/projectService'
 import { listContributions } from '@/services/contributionService'
@@ -50,6 +48,7 @@ interface AuditedResource {
 }
 
 export default function SettingsPage() {
+  const { t, language } = useLanguage()
   const navigate = useNavigate()
   const {
     session,
@@ -80,15 +79,13 @@ export default function SettingsPage() {
 
   const [idp, setIdp] = useState(DEFAULT_SOLID_IDP)
   const [connecting, setConnecting] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState<string | null>(null)
 
   // D4: Privacy & ACL Audit state
   const [auditing, setAuditing] = useState(false)
   const [auditDone, setAuditDone] = useState(false)
   const [auditItems, setAuditItems] = useState<AuditedResource[]>([])
   const [auditError, setAuditError] = useState<string | null>(null)
-  const [auditMessage, setAuditMessage] = useState<string | null>(null)
+  const [auditMessage, setAuditMessage] = useState<UiMessage | null>(null)
   const [revokingKey, setRevokingKey] = useState<string | null>(null)
 
   const handleConnect = async () => {
@@ -99,41 +96,6 @@ export default function SettingsPage() {
       // authError already set in context
     } finally {
       setConnecting(false)
-    }
-  }
-
-  const handleExportJsonLd = async () => {
-    if (!webId || !podUrl) return
-    setExporting(true)
-    setExportError(null)
-    try {
-      const [projects, contributions, evidences, portfolios] = await Promise.all([
-        listProjects(session, podUrl),
-        listContributions(session, podUrl),
-        listAllPodEvidences(session, podUrl).catch(() => []),
-        listPortfolios(session, podUrl).catch(() => []),
-      ])
-      const payload = exportAllToJsonLd({
-        webId,
-        profileName,
-        projects,
-        contributions,
-        evidences,
-        portfolios,
-      })
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: 'application/ld+json',
-      })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `trace-export-${new Date().toISOString().slice(0, 10)}.jsonld`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      setExportError('Gagal mengekspor data dari Solid Pod.')
-    } finally {
-      setExporting(false)
     }
   }
 
@@ -206,7 +168,7 @@ export default function SettingsPage() {
           .map((it) => (it.uri === item.uri ? { ...it, isPublicRead: false } : it))
           .filter((it) => it.isPublicRead || it.agentReadWebIds.length > 0)
       )
-      setAuditMessage(`Akses publik pada ${item.kind} "${item.title}" berhasil dicabut.`)
+      setAuditMessage([`Akses publik ke "${item.title}" dicabut.`, `Public access to "${item.title}" was revoked.`])
     } catch (err) {
       setAuditError(describeSolidError(err, 'Gagal mencabut akses publik.'))
     } finally {
@@ -233,7 +195,7 @@ export default function SettingsPage() {
           .filter((it) => it.isPublicRead || it.agentReadWebIds.length > 0)
       )
       setAuditMessage(
-        `Akses baca untuk ${fallbackNameFromWebId(agentWebId)} pada "${item.title}" berhasil dicabut.`
+        [`Akses baca ${fallbackNameFromWebId(agentWebId)} ke "${item.title}" dicabut.`, `Read access for ${fallbackNameFromWebId(agentWebId)} to "${item.title}" was revoked.`]
       )
     } catch (err) {
       setAuditError(describeSolidError(err, 'Gagal mencabut akses kolaborator.'))
@@ -245,43 +207,32 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="max-w-2xl space-y-6">
-        <div className="flex items-center gap-3">
-          <Settings className="w-7 h-7 text-primary" />
-          <div>
-            <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">
-              Pengaturan &amp; Solid Pod
+        <div className="trace-page-heading">
+            <h1 className="trace-title">{t("Pengaturan dan Solid Pod", "Settings and Solid Pod")}
             </h1>
-            <p className="text-muted text-sm mt-0.5">
-              Kelola koneksi Solid Identity Provider, ruang data <code className="text-ink">/trace/</code>, audit ACL, dan ekspor JSON-LD Schema.org.
+            <p className="text-muted text-sm mt-0.5">{t("Kelola koneksi Pod dan periksa akses berbagi.", "Manage your Pod connection and review sharing permissions.")}
             </p>
-          </div>
         </div>
 
         {authError && <ErrorBanner message={authError} onRetry={() => void retryPodInit()} />}
-        {exportError && <ErrorBanner message={exportError} />}
-
-        {/* Pod Connection Card */}
         <section className="card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-manrope font-semibold text-ink text-lg">Koneksi Solid Pod</h2>
+            <h2 className="font-semibold text-ink text-lg">{t("Koneksi Solid Pod", "Solid Pod connection")}</h2>
             {isLoading || isInitializingPod ? (
               <span className="inline-flex items-center gap-1.5 text-xs bg-surface-subtle text-muted px-2.5 py-1 rounded-full">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                {isInitializingPod ? 'Menyiapkan /trace/…' : 'Memuat…'}
+                {isInitializingPod ? t('Menyiapkan /trace/…', 'Setting up /trace/…') : t("Memuat…", "Loading…")}
               </span>
             ) : isLoggedIn && podReady ? (
               <span className="inline-flex items-center gap-1 text-xs bg-[#DDF5EF] text-[#145E55] font-semibold px-2.5 py-1 rounded-full">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Terhubung &amp; Siap
+                <CheckCircle2 className="w-3.5 h-3.5" />{t("Terhubung", "Connected")}
               </span>
             ) : isLoggedIn ? (
-              <span className="inline-flex items-center gap-1 text-xs bg-[#FFF1C7] text-[#694A08] font-semibold px-2.5 py-1 rounded-full">
-                Terhubung (Perlu Inisialisasi)
+              <span className="inline-flex items-center gap-1 text-xs bg-[#FFF1C7] text-[#694A08] font-semibold px-2.5 py-1 rounded-full">{t("Terhubung · perlu penyiapan", "Connected · setup required")}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs bg-[#FDECEA] text-coral font-semibold px-2.5 py-1 rounded-full">
-                <XCircle className="w-3.5 h-3.5" />
-                Belum terhubung
+              <span className="inline-flex items-center gap-1 text-xs bg-[#FDECEA] text-danger-ink font-semibold px-2.5 py-1 rounded-full">
+                <XCircle className="w-3.5 h-3.5" />{t("Belum terhubung", "Not connected")}
               </span>
             )}
           </div>
@@ -290,15 +241,14 @@ export default function SettingsPage() {
             <div className="space-y-4">
               {profileName && (
                 <div>
-                  <span className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1">
-                    Nama Profil WebID
+                  <span className="text-xs font-semibold text-muted block mb-1">{t("Nama profil WebID", "WebID profile name")}
                   </span>
                   <p className="text-sm font-semibold text-ink">{profileName}</p>
                 </div>
               )}
 
               <div>
-                <span className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1">
+                <span className="text-xs font-semibold text-muted block mb-1">
                   WebID
                 </span>
                 <p className="text-xs text-ink-soft bg-surface-subtle px-3.5 py-2.5 rounded-lg break-all font-mono">
@@ -310,9 +260,8 @@ export default function SettingsPage() {
                 <div>
                   <label
                     htmlFor="pod-select"
-                    className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1"
-                  >
-                    Pilih Solid Pod Root (pim:storage)
+                    className="text-xs font-semibold text-muted block mb-1"
+                  >{t("Pilih Solid Pod (pim:storage)", "Choose Solid Pod (pim:storage)")}
                   </label>
                   <select
                     id="pod-select"
@@ -330,8 +279,7 @@ export default function SettingsPage() {
               ) : (
                 podUrl && (
                   <div>
-                    <span className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1">
-                      Lokasi Container TRACE di Pod
+                    <span className="text-xs font-semibold text-muted block mb-1">{t("Lokasi kontainer TRACE", "TRACE container location")}
                     </span>
                     <a
                       href={getTraceContainerUrl(podUrl)}
@@ -353,33 +301,29 @@ export default function SettingsPage() {
                     onClick={() => void retryPodInit()}
                     className="btn-primary text-xs py-2.5 px-4 inline-flex items-center gap-1.5"
                   >
-                    <RefreshCw className="w-4 h-4" />
-                    Inisialisasi Ulang /trace/
+                    <RefreshCw className="w-4 h-4" />{t("Siapkan ulang /trace/", "Set up /trace/ again")}
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-coral border border-coral/30 bg-[#FDECEA] hover:bg-coral hover:text-white px-4 py-2.5 rounded-lg transition-colors"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white px-4 py-2.5 rounded-lg transition-colors"
                 >
-                  <Unplug className="w-4 h-4" />
-                  Putuskan Koneksi
+                  <Unplug className="w-4 h-4" />{t("Putuskan koneksi", "Disconnect")}
                 </button>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-ink-soft">
-                TRACE menyimpan catatan kontribusimu di Solid Pod yang kamu pilih. Kamu tetap menjadi pemilik data dan dapat mencabut akses kapan saja.
+              <p className="text-sm text-ink-soft">{t("TRACE menyimpan catatan kontribusi di Solid Pod pilihan Anda. Anda mengatur siapa yang dapat mengaksesnya.", "TRACE saves contribution records in the Solid Pod you choose. You control who can access them.")}
               </p>
 
               <div>
                 <label
                   htmlFor="idp-input"
-                  className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1.5"
-                >
-                  Identity Provider (Solid Pod URL)
+                  className="text-xs font-semibold text-muted block mb-1.5"
+                >{t("URL penyedia identitas", "Identity provider URL")}
                 </label>
                 <input
                   id="idp-input"
@@ -418,7 +362,7 @@ export default function SettingsPage() {
                 ) : (
                   <Plug className="w-4 h-4" />
                 )}
-                {connecting ? 'Mengarahkan ke Provider…' : 'Hubungkan Solid Pod'}
+                {connecting ? t("Membuka penyedia identitas…", "Opening identity provider…") : t("Hubungkan Solid Pod", "Connect Solid Pod")}
               </button>
             </div>
           )}
@@ -429,12 +373,10 @@ export default function SettingsPage() {
           <section className="card p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-manrope font-semibold text-ink text-base flex items-center gap-2">
-                  <Shield className="w-5 h-5 text-primary" />
-                  Audit Akses &amp; Privasi Solid Pod
+                <h2 className="font-semibold text-ink text-base flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-primary" />{t("Audit akses dan privasi", "Access and privacy audit")}
                 </h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Periksa resource mana saja di <code className="text-ink">/trace/</code> yang sedang terbuka publik atau dibagikan ke WebID rekan, lalu cabut kapan saja.
+                <p className="text-xs text-muted mt-0.5">{t("Periksa sumber daya di ", "Find resources in ")}<code className="text-ink">/trace/</code>{t(" yang terbuka untuk publik atau dibagikan ke WebID tertentu. Anda dapat mencabut akses di sini.", " that are public or shared with specific WebIDs. You can revoke access here.")}
                 </p>
               </div>
               <button
@@ -448,21 +390,20 @@ export default function SettingsPage() {
                 ) : (
                   <RefreshCw className="w-3.5 h-3.5" />
                 )}
-                {auditing ? 'Memindai ACL…' : 'Pindai Akses Aktif'}
+                {auditing ? t("Memeriksa akses…", "Checking access…") : t("Periksa akses aktif", "Check active access")}
               </button>
             </div>
 
             {auditError && <ErrorBanner message={auditError} />}
             {auditMessage && (
               <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-2.5 text-xs text-[#145E55]">
-                {auditMessage}
+                {translateMessage(auditMessage, language)}
               </div>
             )}
 
             {auditDone && auditItems.length === 0 && (
               <div className="rounded-xl bg-surface-subtle p-4 text-xs text-ink-soft flex items-center gap-2">
-                <Lock className="w-4 h-4 text-teal shrink-0" />
-                Seluruh resource Proyek, Kontribusi, Bukti, dan Portofolio saat ini bersifat privat (tidak ada akses publik atau kolaborator eksternal aktif).
+                <Lock className="w-4 h-4 text-teal shrink-0" />{t("Proyek, kontribusi, bukti, dan portofolio bersifat privat.", "Projects, contributions, evidence, and portfolios have no active public or collaborator access.")}
               </div>
             )}
 
@@ -475,8 +416,8 @@ export default function SettingsPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-primary bg-lavender px-2 py-0.5 rounded-full">
-                          {item.kind}
+                        <span className="text-[11px] font-semibold text-primary bg-lavender px-2 py-0.5 rounded-full">
+                          {translateMessage(item.kind, language)}
                         </span>
                         <p className="text-sm font-semibold text-ink mt-1">{item.title}</p>
                         <p className="text-[11px] font-mono text-muted break-all">{item.uri}</p>
@@ -487,18 +428,17 @@ export default function SettingsPage() {
                           type="button"
                           disabled={revokingKey === `${item.uri}:public`}
                           onClick={() => void handleRevokePublic(item)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-coral border border-coral/30 bg-[#FDECEA] hover:bg-coral hover:text-white px-2.5 py-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white px-2.5 py-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-60"
                         >
                           <Globe className="w-3.5 h-3.5" />
-                          {revokingKey === `${item.uri}:public` ? 'Mencabut…' : 'Cabut Publik'}
+                          {revokingKey === `${item.uri}:public` ? t('Mencabut…', 'Revoking…') : t("Cabut akses publik", "Revoke public access")}
                         </button>
                       )}
                     </div>
 
                     {item.agentReadWebIds.length > 0 && (
                       <div className="pt-2 border-t border-border/60 space-y-1.5">
-                        <p className="text-[11px] font-semibold text-muted">
-                          Dibagikan ke WebID ({item.agentReadWebIds.length}):
+                        <p className="text-[11px] font-semibold text-muted">{t("Dibagikan ke WebID (", "Shared with WebIDs (")}{item.agentReadWebIds.length}):
                         </p>
                         {item.agentReadWebIds.map((agent) => (
                           <div
@@ -510,10 +450,9 @@ export default function SettingsPage() {
                               type="button"
                               disabled={revokingKey === `${item.uri}:${agent}`}
                               onClick={() => void handleRevokeAgent(item, agent)}
-                              className="inline-flex items-center gap-1 text-coral font-semibold hover:underline shrink-0 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 text-danger-ink font-semibold hover:underline shrink-0 disabled:opacity-60"
                             >
-                              <UserX className="w-3.5 h-3.5" />
-                              Cabut
+                              <UserX className="w-3.5 h-3.5" />{t("Cabut akses", "Revoke access")}
                             </button>
                           </div>
                         ))}
@@ -524,49 +463,8 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <p className="text-[11px] text-muted">
-              Catatan: Mencabut akses menghentikan permintaan baca baru pada Solid Pod, tetapi tidak dapat menghapus salinan yang sudah sempat diunduh oleh penerima sebelumnya.
+            <p className="text-[11px] text-muted">{t("Pencabutan akses mencegah pembacaan berikutnya dari Pod. Penerima masih dapat menyimpan salinan yang sudah diunduh.", "Revoking access prevents future reads from the Pod. Recipients may keep copies they already downloaded.")}
             </p>
-          </section>
-        )}
-
-        {/* Pod Storage Structure & Export */}
-        {isLoggedIn && podReady && podUrl && (
-          <section className="card p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <FolderTree className="w-5 h-5 text-primary" />
-              <h2 className="font-manrope font-semibold text-ink text-base">
-                Struktur Schema.org di Solid Pod &amp; Portabilitas Data
-              </h2>
-            </div>
-
-            <ul className="text-xs text-ink-soft space-y-1.5 font-mono bg-surface-subtle p-4 rounded-xl">
-              <li>/trace/projects/&lt;id&gt;.ttl → schema:Project + schema:OrganizationRole</li>
-              <li>/trace/tasks/&lt;id&gt;.ttl → schema:Action (Tugas Proyek)</li>
-              <li>/trace/contributions/&lt;id&gt;.ttl → schema:CreativeWork</li>
-              <li>/trace/evidence/&lt;id&gt;.ttl → schema:MediaObject | schema:DigitalDocument</li>
-              <li>/trace/attestations/&lt;id&gt;.ttl → schema:Review + schema:Rating</li>
-              <li>/trace/portfolios/&lt;id&gt;.ttl → schema:Collection</li>
-            </ul>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-muted max-w-sm">
-                Unduh seluruh catatanmu sebagai berkas JSON-LD standar (<code className="text-ink">@context: &quot;https://schema.org&quot;</code>) agar mudah dipindahkan atau diuji di Schema.org Validator.
-              </p>
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={() => void handleExportJsonLd()}
-                className="btn-secondary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shrink-0"
-              >
-                {exporting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                Ekspor JSON-LD
-              </button>
-            </div>
           </section>
         )}
       </div>

@@ -1,3 +1,5 @@
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage, type UiMessage } from '@/lib/uiMessages'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -14,7 +16,7 @@ import {
 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import {
-  AttestationStatusBadge,
+  LinkedReviewBadge,
   EvidenceCountBadge,
   VisibilityBadge,
 } from '@/components/ui/StatusBadge'
@@ -36,6 +38,7 @@ import { formatDate, formatDateRange } from '@/lib/utils'
 import type { Portfolio } from '@/types'
 
 export default function PortfolioPage() {
+  const { t, language, locale } = useLanguage()
   const { session, podUrl, isLoggedIn, podReady, profileName, webId } = useSolidAuth()
   const { projects } = useProjects()
   const { contributions, loading: loadingContribs } = useContributions()
@@ -43,7 +46,7 @@ export default function PortfolioPage() {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [loadingPortfolios, setLoadingPortfolios] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [successMsg, setSuccessMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<UiMessage | null>(null)
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -128,8 +131,8 @@ export default function PortfolioPage() {
       setPortfolios((prev) => prev.map((item) => (item.uri === updated.uri ? updated : item)))
       setSuccessMsg(
         updated.visibility === 'public'
-          ? `Akses publik untuk "${updated.title}" diaktifkan kembali.`
-          : `Akses publik untuk "${updated.title}" dicabut (HTTP 401/403 bagi penerima tautan baru).`
+          ? [`Akses publik untuk "${updated.title}" diaktifkan kembali.`, `Public access to "${updated.title}" was restored.`]
+          : [`Akses publik untuk "${updated.title}" dicabut.`, `Public access to "${updated.title}" was revoked.`]
       )
     } catch (err) {
       setError(describeSolidError(err, 'Gagal mengubah akses publik portofolio.'))
@@ -137,7 +140,7 @@ export default function PortfolioPage() {
   }
 
   const handleDelete = async (pf: Portfolio) => {
-    if (!window.confirm(`Hapus portofolio "${pf.title}" dari Solid Pod?`)) return
+    if (!window.confirm(t(`Hapus portofolio "${pf.title}" dari Solid Pod?`, `Delete portfolio "${pf.title}" from Solid Pod?`))) return
     try {
       await deletePortfolio(session, pf)
       setPortfolios((prev) => prev.filter((item) => item.uri !== pf.uri))
@@ -148,11 +151,9 @@ export default function PortfolioPage() {
 
   return (
     <AppShell>
-      <div className="mb-6">
-        <h1 className="font-manrope font-bold text-2xl sm:text-3xl text-ink">Portofolio</h1>
-        <p className="text-muted text-sm mt-1">
-          Pilih kontribusi tertentu untuk dijadikan halaman portofolio publik berbasis{' '}
-          <code className="text-ink">schema:Collection</code> tanpa mengekspos isi Pod lainnya.
+      <div className="trace-page-heading">
+        <h1 className="trace-title">{t("Portofolio", "Portfolio")}</h1>
+        <p className="text-muted text-sm">{t('Pilih kontribusi yang ingin Anda tampilkan dan periksa pratinjau sebelum memublikasikan.', 'Choose the contributions you want to share and check the preview before publishing.')}
         </p>
       </div>
 
@@ -163,38 +164,31 @@ export default function PortfolioPage() {
           {error && <ErrorBanner message={error} />}
           {successMsg && (
             <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
-              {successMsg}
+              {translateMessage(successMsg, language)}
             </div>
           )}
-
-          {/* Builder + Live Preview */}
           {loadingContribs ? (
             <div className="card p-10 text-center text-sm text-muted flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
-              Memuat kontribusi…
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat kontribusi…", "Loading contributions…")}
             </div>
           ) : contributions.length === 0 ? (
             <EmptyState
               icon={<Briefcase className="w-12 h-12 text-border" />}
-              title="Belum ada kontribusi untuk dikurasi"
-              description="Catat kontribusimu terlebih dahulu agar dapat dipilih dan dibagikan sebagai portofolio."
+              title={t("Belum ada kontribusi untuk dipilih", "No contributions to select")}
+              description={t("Catat kontribusi sebelum membuat portofolio.", "Record a contribution before creating a portfolio.")}
               action={
-                <Link to="/contributions?new=1" className="btn-primary text-sm">
-                  Catat Kontribusi
+                <Link to="/contributions?new=1" className="btn-primary text-sm">{t("Catat kontribusi", "Record contribution")}
                 </Link>
               }
             />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Left: Selection & Publish Form */}
               <form onSubmit={handlePublish} className="card p-6 space-y-4">
-                <h2 className="font-manrope font-bold text-lg text-ink">
-                  Buat Portofolio Baru
+                <h2 className="font-bold text-lg text-ink">{t("Buat portofolio", "Create a portfolio")}
                 </h2>
 
                 <div>
-                  <label htmlFor="pf-title" className="block text-xs font-semibold text-ink mb-1">
-                    Judul portofolio (wajib)
+                  <label htmlFor="pf-title" className="block text-xs font-semibold text-ink mb-1">{t("Judul portofolio (wajib)", "Portfolio title (required)")}
                   </label>
                   <input
                     id="pf-title"
@@ -202,14 +196,13 @@ export default function PortfolioPage() {
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Contoh: Portofolio Lamaran Magang Software Engineering"
+                    placeholder={t("Contoh: Portofolio magang rekayasa perangkat lunak", "Example: Software engineering internship portfolio")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pf-desc" className="block text-xs font-semibold text-ink mb-1">
-                    Pengantar singkat (wajib)
+                  <label htmlFor="pf-desc" className="block text-xs font-semibold text-ink mb-1">{t("Pengantar singkat (wajib)", "Short introduction (required)")}
                   </label>
                   <textarea
                     id="pf-desc"
@@ -217,14 +210,13 @@ export default function PortfolioPage() {
                     required
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Ringkasan pengalaman atau fokus kontribusi yang ingin kamu tunjukkan."
+                    placeholder={t("Jelaskan pengalaman atau pekerjaan yang ingin Anda tampilkan.", "Describe the experience or work you want to highlight.")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface"
                   />
                 </div>
 
                 <div>
-                  <p className="text-xs font-semibold text-ink mb-2">
-                    Pilih kontribusi yang akan ditampilkan ({selectedUris.length} dipilih)
+                  <p className="text-xs font-semibold text-ink mb-2">{t(`Pilih kontribusi yang ditampilkan (${selectedUris.length} dipilih)`, `Select contributions to display (${selectedUris.length} selected)`)}
                   </p>
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                     {contributions.map((c) => {
@@ -248,7 +240,7 @@ export default function PortfolioPage() {
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-ink">{c.title}</p>
                             <p className="text-xs text-muted">
-                              {proj?.title || 'Proyek'} • {formatDateRange(c.startedAt, c.endedAt)}
+                              {proj?.title || 'Proyek'} • {formatDateRange(c.startedAt, c.endedAt, locale)}
                             </p>
                           </div>
                         </label>
@@ -264,8 +256,7 @@ export default function PortfolioPage() {
                     onChange={(e) => setIncludeEvidence(e.target.checked)}
                     className="mt-0.5 rounded border-border text-primary"
                   />
-                  <span>
-                    Buka akses baca publik (<code>public: read</code>) untuk bukti terlampir pada kontribusi terpilih. Catatan yang tidak dipilih tetap <strong>privat</strong>.
+                  <span>{t('Izinkan siapa pun membaca bukti pada kontribusi yang dipilih.', 'Let anyone read the evidence attached to selected contributions.')}
                   </span>
                 </label>
 
@@ -280,54 +271,47 @@ export default function PortfolioPage() {
                     <Share2 className="w-4 h-4" />
                   )}
                   {publishing
-                    ? 'Menyimpan & Mengatur ACL Pod…'
-                    : 'Publikasikan Portofolio'}
+                    ? t("Mempublikasikan portofolio…", "Publishing portfolio…")
+                    : t("Publikasikan portofolio", "Publish portfolio")}
                 </button>
               </form>
 
-              {/* Right: Exact Live Preview */}
-              <div className="card p-6 bg-surface-subtle/50 space-y-4">
+              <div className="trace-portfolio-preview space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-primary">
-                    Pratinjau Tampilan Penerima
+                  <span className="text-xs font-semibold text-primary">{t("Pratinjau portofolio", "Portfolio preview")}
                   </span>
-                  <span className="text-xs text-muted">Read-only</span>
+                  <span className="text-xs text-muted">{t("Hanya baca", "Read only")}</span>
                 </div>
 
-                <div className="rounded-xl bg-surface border border-border p-5 space-y-4">
+                <div className="record-sheet space-y-4">
                   <div>
-                    <h3 className="font-manrope font-bold text-xl text-ink">
-                      {title || 'Judul Portofolio Kamu'}
+                    <h3 className="trace-title">
+                      {title || t('Judul portofolio', 'Portfolio title')}
                     </h3>
-                    <p className="text-xs text-muted mt-0.5">
-                      Oleh <strong className="text-ink">{profileName || webId}</strong>
+                    <p className="text-xs text-muted mt-0.5">{t("Oleh ", "By ")}<strong className="text-ink">{profileName || webId}</strong>
                     </p>
                     <p className="text-sm text-ink-soft mt-2">
-                      {description || 'Pengantar singkat portofolio akan muncul di sini.'}
+                      {description || t('Pengantar Anda akan muncul di sini.', 'Your introduction appears here.')}
                     </p>
                   </div>
 
                   {selectedContributions.length === 0 ? (
-                    <p className="text-xs text-muted py-6 text-center border-t border-border">
-                      Centang kontribusi di sebelah kiri untuk melihat pratinjau.
+                    <p className="text-xs text-muted py-6 text-center border-t border-border">{t("Pilih kontribusi untuk melihatnya di sini.", "Select contributions to preview them here.")}
                     </p>
                   ) : (
                     <div className="space-y-3 pt-3 border-t border-border">
                       {selectedContributions.map((c) => {
                         const proj = projectMap.get(c.projectUri)
                         return (
-                          <div key={c.uri} className="rounded-lg border border-border p-3.5 space-y-1.5">
-                            <p className="font-manrope font-semibold text-sm text-ink">{c.title}</p>
+                          <div key={c.uri} className="record-row space-y-1.5">
+                            <p className="font-semibold text-sm text-ink">{c.title}</p>
                             <p className="text-xs text-primary">
-                              {proj?.title || 'Proyek'} • {formatDateRange(c.startedAt, c.endedAt)}
+                              {proj?.title || 'Proyek'} • {formatDateRange(c.startedAt, c.endedAt, locale)}
                             </p>
                             <p className="text-xs text-ink-soft line-clamp-2">{c.description}</p>
                             <div className="flex flex-wrap gap-1.5 pt-1">
                               <EvidenceCountBadge count={c.evidenceUris.length} />
-                              <AttestationStatusBadge
-                                response={c.attestationUris.length > 0 ? 'confirmed' : 'none'}
-                                count={c.attestationUris.length}
-                              />
+                              <LinkedReviewBadge count={c.attestationUris.length} />
                             </div>
                           </div>
                         )
@@ -338,18 +322,14 @@ export default function PortfolioPage() {
               </div>
             </div>
           )}
-
-          {/* Published Portfolios List */}
           <section className="space-y-3">
-            <h2 className="font-manrope font-bold text-lg text-ink">
-              Portofolio Tersimpan di Solid Pod ({portfolios.length})
+            <h2 className="font-bold text-lg text-ink">{t("Portofolio tersimpan (", "Saved portfolios (")}{portfolios.length})
             </h2>
 
             {loadingPortfolios ? (
-              <p className="text-sm text-muted">Memuat daftar portofolio…</p>
+              <p className="text-sm text-muted">{t("Memuat daftar portofolio…", "Loading portfolios…")}</p>
             ) : portfolios.length === 0 ? (
-              <p className="text-sm text-muted">
-                Belum ada portofolio yang dipublikasikan.
+              <p className="text-sm text-muted">{t("Belum ada portofolio yang dipublikasikan.", "No published portfolios.")}
               </p>
             ) : (
               <div className="space-y-3">
@@ -360,12 +340,12 @@ export default function PortfolioPage() {
                   >
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-manrope font-bold text-base text-ink">{pf.title}</h3>
+                        <h3 className="font-bold text-base text-ink">{pf.title}</h3>
                         <VisibilityBadge visibility={pf.visibility} />
                       </div>
                       <p className="text-sm text-ink-soft">{pf.description}</p>
                       <p className="text-xs text-muted">
-                        {pf.contributionUris.length} kontribusi • Dibuat {formatDate(pf.createdAt)}
+                        {pf.contributionUris.length}{' '}{t('kontribusi', pf.contributionUris.length === 1 ? 'contribution' : 'contributions')} · {t('Dibuat', 'Created')} {formatDate(pf.createdAt, locale)}
                       </p>
                     </div>
 
@@ -374,8 +354,7 @@ export default function PortfolioPage() {
                         to={`/view?uri=${encodeURIComponent(pf.uri)}`}
                         className="btn-primary text-xs py-2 px-3 inline-flex items-center gap-1.5"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Buka Viewer
+                        <ExternalLink className="w-3.5 h-3.5" />{t("Buka portofolio", "View portfolio")}
                       </Link>
                       <button
                         type="button"
@@ -387,7 +366,7 @@ export default function PortfolioPage() {
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
-                        {copiedId === pf.id ? 'Tersalin' : 'Salin Link'}
+                        {copiedId === pf.id ? t("Tersalin", "Copied") : t("Salin tautan", "Copy link")}
                       </button>
                       <button
                         type="button"
@@ -396,13 +375,11 @@ export default function PortfolioPage() {
                       >
                         {pf.visibility === 'public' ? (
                           <>
-                            <Lock className="w-3.5 h-3.5" />
-                            Cabut Publik
+                            <Lock className="w-3.5 h-3.5" />{t("Cabut akses publik", "Revoke public access")}
                           </>
                         ) : (
                           <>
-                            <Globe className="w-3.5 h-3.5" />
-                            Aktifkan Publik
+                            <Globe className="w-3.5 h-3.5" />{t("Buka akses publik", "Allow public access")}
                           </>
                         )}
                       </button>
@@ -410,15 +387,15 @@ export default function PortfolioPage() {
                         type="button"
                         onClick={() => setInspectPortfolio(pf)}
                         className="btn-secondary text-xs py-2 px-2.5"
-                        title="Lihat Schema.org JSON-LD"
+                        title={t("Lihat Schema.org JSON-LD", "View Schema.org JSON-LD")}
                       >
                         <Code2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDelete(pf)}
-                        className="p-2 rounded-lg text-muted hover:text-coral hover:bg-surface-subtle"
-                        title="Hapus portofolio"
+                        className="p-2 rounded-lg text-muted hover:text-danger-ink hover:bg-surface-subtle"
+                        title={t("Hapus portofolio", "Delete portfolio")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

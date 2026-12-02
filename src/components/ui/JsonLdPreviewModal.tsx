@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Code2, Copy, ExternalLink, X } from 'lucide-react'
 
 interface JsonLdPreviewModalProps {
@@ -9,96 +10,104 @@ interface JsonLdPreviewModalProps {
   jsonLd: unknown
 }
 
-/**
- * Inspects the exact https://schema.org/ JSON-LD representation and Solid Pod URI
- * of any TRACE entity — ideal for transparency, data portability, and PBSE demo.
- */
-export function JsonLdPreviewModal({
-  isOpen,
-  onClose,
-  title,
-  resourceUri,
-  jsonLd,
-}: JsonLdPreviewModalProps) {
-  const [copied, setCopied] = useState(false)
+export function JsonLdPreviewModal({ isOpen, onClose, title, resourceUri, jsonLd }: JsonLdPreviewModalProps) {
+  return isOpen ? <JsonLdDialog title={title} resourceUri={resourceUri} jsonLd={jsonLd} onClose={onClose} /> : null
+}
 
-  if (!isOpen) return null
+function JsonLdDialog({ onClose, title, resourceUri, jsonLd }: Omit<JsonLdPreviewModalProps, 'isOpen'>) {
+  const { t } = useLanguage()
+  const titleId = useId()
+  const descriptionId = useId()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const formatted = JSON.stringify(jsonLd, null, 2) ?? 'null'
 
-  const formatted = JSON.stringify(jsonLd, null, 2)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    const trigger = document.activeElement
+    if (!dialog) return
+    dialog.showModal()
+    closeRef.current?.focus()
+
+    return () => {
+      dialog.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [])
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(formatted)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(formatted)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('failed')
+    }
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="jsonld-modal-title"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      className="w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-border bg-surface text-ink shadow-xl backdrop:bg-ink/40"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <Code2 className="w-5 h-5 text-primary shrink-0" />
-            <h2 id="jsonld-modal-title" className="font-manrope font-bold text-base text-ink truncate">
-              Schema.org JSON-LD — {title}
-            </h2>
+      <div className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
+        <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-lavender text-primary sm:flex">
+              <Code2 className="size-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 id={titleId} className="break-words text-lg font-bold">Schema.org JSON-LD</h2>
+              <p id={descriptionId} className="break-words text-sm text-muted">{title}</p>
+            </div>
           </div>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Tutup"
-            className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle hover:text-ink"
+            aria-label={t("Tutup", "Close")}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-subtle hover:text-ink"
           >
-            <X className="w-4 h-4" />
+            <X className="size-5" aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
-        <div className="px-5 py-3 bg-surface-subtle border-b border-border text-xs flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="font-semibold text-muted">Solid Pod Resource URI: </span>
-            <a
-              href={resourceUri}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-primary hover:underline break-all inline-flex items-center gap-1"
-            >
-              {resourceUri}
-              <ExternalLink className="w-3 h-3 shrink-0" />
-            </a>
-          </div>
-          <a
-            href="https://validator.schema.org/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-teal font-semibold hover:underline inline-flex items-center gap-1 shrink-0"
-          >
-            Uji di validator.schema.org
-            <ExternalLink className="w-3 h-3" />
+        <div className="flex flex-col gap-2 overflow-y-auto border-b border-border bg-surface-subtle px-4 py-3 sm:px-6">
+          <p className="text-xs font-semibold text-muted">{t("Sumber Solid Pod", "Solid Pod source")}</p>
+          <a href={resourceUri} target="_blank" rel="noopener noreferrer" className="break-all font-mono text-xs text-primary underline">
+            {resourceUri}
           </a>
         </div>
 
-        <div className="p-5 overflow-auto flex-1 bg-[#1D1E2E] text-[#E8EAFF] text-xs font-mono leading-relaxed">
-          <pre>{formatted}</pre>
-        </div>
+        <pre
+          tabIndex={0}
+          aria-label={t("Isi JSON-LD", "JSON-LD contents")}
+          className="trace-code min-h-24 min-w-0 flex-1 overflow-auto px-4 py-4 font-mono text-xs leading-relaxed sm:px-6"
+        >
+          {formatted}
+        </pre>
 
-        <div className="px-5 py-3.5 border-t border-border flex items-center justify-between gap-3 bg-surface">
-          <p className="text-xs text-muted">
-            Disimpan sebagai RDF Turtle (<code className="text-ink">text/turtle</code>) di Pod dengan vocabulary 100% <code className="text-ink">https://schema.org/</code>.
-          </p>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="btn-secondary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shrink-0"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-teal" /> : <Copy className="w-3.5 h-3.5" />}
-            {copied ? 'Tersalin' : 'Salin JSON-LD'}
+        <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-4 py-3 sm:px-6">
+          <a href="https://validator.schema.org/" target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-primary underline">{t("Buka validator Schema.org ", "Open Schema.org validator ")}
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+          <button type="button" onClick={() => void handleCopy()}
+            className="btn-secondary inline-flex min-h-11 items-center gap-2 px-4 text-sm">
+            {copyStatus === 'copied' ? <Check className="size-4 text-teal" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+            {copyStatus === 'copied' ? t("Tersalin", "Copied") : t("Salin JSON-LD", "Copy JSON-LD")}
           </button>
-        </div>
+          <p role="status" className={copyStatus === 'failed' ? 'w-full text-sm text-muted' : 'sr-only'}>
+            {copyStatus === 'failed' ? t("Papan klip tidak tersedia. Pilih dan salin teks JSON-LD secara manual.", "Clipboard unavailable. Select and copy the JSON-LD manually.") : copyStatus === 'copied' ? t("JSON-LD disalin.", "JSON-LD copied.") : ''}
+          </p>
+        </footer>
       </div>
-    </div>
+    </dialog>
   )
 }

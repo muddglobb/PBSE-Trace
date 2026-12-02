@@ -1,3 +1,5 @@
+import { useLanguage } from '@/contexts/LanguageContext'
+import { translateMessage } from '@/lib/uiMessages'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Code2, ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
@@ -5,6 +7,7 @@ import {
   AttestationStatusBadge,
   EvidenceCountBadge,
 } from '@/components/ui/StatusBadge'
+import { LanguageSelect } from '@/components/ui/LanguageSelect'
 import { EvidenceCard } from '@/components/ui/EvidenceCard'
 import { JsonLdPreviewModal } from '@/components/ui/JsonLdPreviewModal'
 import {
@@ -22,6 +25,7 @@ import { formatDate, formatDateRange } from '@/lib/utils'
  * without any central backend server.
  */
 export default function PublicPortfolioPage() {
+  const { t, language, locale } = useLanguage()
   const [searchParams] = useSearchParams()
   const uri = searchParams.get('uri') || ''
 
@@ -64,11 +68,12 @@ export default function PublicPortfolioPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-surface border-b border-border px-6 py-4">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <Link to="/" className="font-manrope font-extrabold text-xl text-ink tracking-tight">
-            TR<span className="text-primary">ACE</span>
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <Link to="/" className="trace-wordmark">
+            TRACE
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="trace-public-actions flex flex-wrap items-center gap-x-4 gap-y-1">
+            <LanguageSelect />
             {data && (
               <button
                 type="button"
@@ -79,8 +84,7 @@ export default function PublicPortfolioPage() {
                 Schema.org JSON-LD
               </button>
             )}
-            <Link to="/dashboard" className="text-xs font-semibold text-primary hover:underline">
-              Buat Portofolio Kamu →
+            <Link to="/dashboard" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline">{t("Buat portofolio Anda", "Create your portfolio")}
             </Link>
           </div>
         </div>
@@ -90,69 +94,61 @@ export default function PublicPortfolioPage() {
         {loading ? (
           <div className="card p-16 text-center text-sm text-muted flex flex-col items-center gap-3">
             <Loader2 className="w-7 h-7 animate-spin text-primary" />
-            <span>Membaca portofolio langsung dari Solid Pod…</span>
+            <span>{t("Memuat portofolio dari Solid Pod…", "Loading portfolio from Solid Pod…")}</span>
           </div>
         ) : error || !data ? (
           <div className="card p-12 text-center space-y-3">
-            <AlertTriangle className="w-10 h-10 text-coral mx-auto" />
-            <h1 className="font-manrope font-bold text-xl text-ink">
-              Portofolio Tidak Dapat Diakses
+            <AlertTriangle className="w-10 h-10 text-danger-ink mx-auto" />
+            <h1 className="trace-title">{t("Portofolio tidak dapat diakses", "Portfolio unavailable")}
             </h1>
-            <p className="text-sm text-muted max-w-md mx-auto">{error}</p>
+            <p className="text-sm text-muted max-w-md mx-auto">{translateMessage(error, language)}</p>
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Portfolio Header */}
-            <section className="card p-7 space-y-3">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold bg-lavender text-primary px-3 py-1 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Dibaca langsung dari Solid Pod (Read-Only)
+            <section className="record-sheet space-y-3">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold bg-lavender text-primary px-3 py-1 rounded">
+                <ShieldCheck className="w-3.5 h-3.5" />{t("Portofolio baca-saja dari Solid Pod", "Read-only portfolio from Solid Pod")}
               </div>
-              <h1 className="font-manrope font-extrabold text-3xl text-ink">
+              <h1 className="trace-title">
                 {data.portfolio.title}
               </h1>
               <p className="text-sm text-ink-soft leading-relaxed">{data.portfolio.description}</p>
               <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <span>
-                  Kontributor: <strong className="text-ink">{data.ownerName}</strong>
+                <span>{t("Kontributor: ", "Contributor: ")}<strong className="text-ink">{data.ownerName}</strong>
                 </span>
                 <a
                   href={data.portfolio.uri}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-mono text-primary hover:underline inline-flex items-center gap-1 break-all"
-                >
-                  Sumber Pod (.ttl)
+                >{t("Sumber Pod (.ttl) ", "Pod source (.ttl) ")}
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
             </section>
-
-            {/* Contribution Items */}
             <section className="space-y-5">
               {data.items.length === 0 ? (
-                <div className="card p-10 text-center text-sm text-muted">
-                  Tidak ada kontribusi publik yang dapat dibaca pada portofolio ini.
+                <div className="card p-10 text-center text-sm text-muted">{t("Tidak ada kontribusi publik yang dapat dibaca pada portofolio ini.", "This portfolio has no publicly readable contributions.")}
                 </div>
               ) : (
                 data.items.map(({ contribution, project, evidences, attestations }) => {
                   const primaryAtt = attestations[0]
                   return (
-                    <article key={contribution.uri} className="card p-6 space-y-4">
+                    <article key={contribution.uri} className="record-row space-y-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h2 className="font-manrope font-bold text-xl text-ink">
+                          <h2 className="font-bold text-xl text-ink">
                             {contribution.title}
                           </h2>
                           {project && (
                             <p className="text-xs font-semibold text-primary mt-0.5">
-                              {project.title} • Peran: {project.role}
+                              {project.title} {t(" · Peran:", " · Role:")} {project.role}
                               {project.organizationName ? ` (${project.organizationName})` : ''}
                             </p>
                           )}
                         </div>
                         <span className="text-xs text-muted">
-                          {formatDateRange(contribution.startedAt, contribution.endedAt)}
+                          {formatDateRange(contribution.startedAt, contribution.endedAt, locale)}
                         </span>
                       </div>
 
@@ -170,8 +166,7 @@ export default function PublicPortfolioPage() {
 
                       {contribution.outputSummary && (
                         <div className="rounded-xl bg-surface-subtle p-3.5 text-sm">
-                          <span className="block text-xs font-semibold text-muted mb-0.5">
-                            Output / Hasil
+                          <span className="block text-xs font-semibold text-muted mb-0.5">{t("Hasil", "Outcome")}
                           </span>
                           <span className="text-ink">{contribution.outputSummary}</span>
                         </div>
@@ -179,8 +174,7 @@ export default function PublicPortfolioPage() {
 
                       {evidences.length > 0 && (
                         <div className="space-y-2 pt-2">
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Bukti Pendukung
+                          <h3 className="text-xs font-semibold text-muted">{t("Bukti pendukung", "Supporting evidence")}
                           </h3>
                           <div className="grid grid-cols-1 gap-2.5">
                             {evidences.map((ev) => (
@@ -192,8 +186,7 @@ export default function PublicPortfolioPage() {
 
                       {attestations.length > 0 && (
                         <div className="space-y-2 pt-2 border-t border-border">
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Konfirmasi Rekan (Peer Attestation dari Pod Kolaborator)
+                          <h3 className="text-xs font-semibold text-muted">{t("Konfirmasi dari Pod rekan", "Peer reviews from reviewers’ Pods")}
                           </h3>
                           {attestations.map((att) => (
                             <div
@@ -202,10 +195,9 @@ export default function PublicPortfolioPage() {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <AttestationStatusBadge response={att.response} />
-                                <span className="text-xs text-muted">{formatDate(att.createdAt)}</span>
+                                <span className="text-xs text-muted">{formatDate(att.createdAt, locale)}</span>
                               </div>
-                              <p className="text-xs text-ink">
-                                Oleh <strong>{att.attesterName || att.attesterWebId}</strong>
+                              <p className="text-xs text-ink">{t("Oleh ", "By ")}<strong>{att.attesterName || att.attesterWebId}</strong>
                               </p>
                               <p className="text-sm text-ink-soft">{att.scopeDescription}</p>
                               {att.comment && (
