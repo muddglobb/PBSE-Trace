@@ -3,6 +3,8 @@ import { BadgeCheck, Briefcase, ClipboardList, Cloud, CloudOff, FolderOpen, Inbo
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { LanguageSelect } from '@/components/ui/LanguageSelect'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { NetworkStatus } from '@/components/ui/NetworkStatus'
 import type { ReactNode } from 'react'
 
 const destinations = [
@@ -27,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link to="/" className="trace-wordmark" aria-label={t('TRACE, halaman utama', 'TRACE home')}>TRACE</Link>
         <div className="workspace-tools">
           <LanguageSelect />
+          <ThemeToggle />
           <NavLink to="/settings" className="workspace-pod">
             <PodIcon size={18} aria-hidden="true" />
             <span>{isLoading || isInitializingPod ? t('Memeriksa Pod…', 'Checking Pod…') : podReady ? t('Pod terhubung', 'Pod connected') : t('Hubungkan Pod', 'Connect Pod')}</span>
@@ -52,7 +55,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <main id="trace-main" tabIndex={-1} className="workspace-main trace-main">
-        <div className="workspace-content">{children}</div>
+        <div className="workspace-content">
+          <NetworkStatus />
+          {children}
+        </div>
       </main>
     </div>
   )

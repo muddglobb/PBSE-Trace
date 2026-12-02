@@ -300,7 +300,7 @@ export default function ProjectDetailPage() {
         <div className="space-y-6">
           {error && <ErrorBanner message={error} onRetry={() => void loadProject()} />}
           {actionMessage && (
-            <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
+            <div className="rounded-xl bg-success-surface border border-teal/30 px-4 py-3 text-sm text-success-ink">
               {translateMessage(actionMessage, language)}
             </div>
           )}
@@ -308,12 +308,12 @@ export default function ProjectDetailPage() {
             <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <span className="text-xs font-semibold text-primary bg-lavender px-2.5 py-0.5 rounded">
+                  <span className="text-xs font-semibold text-primary bg-accent px-2.5 py-0.5 rounded">
                     {categoryLabel(project.category, language)}
                   </span>
                   <VisibilityBadge visibility={project.visibility} />
                   {isJoinedCopy && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-info-surface text-teal px-2.5 py-0.5 rounded">
                       <Users className="w-3 h-3" />{t("Proyek bersama", "Shared project")}
                     </span>
                   )}
@@ -380,7 +380,7 @@ export default function ProjectDetailPage() {
               </div>
               {accessSummary && !isJoinedCopy && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded bg-surface-subtle text-ink-soft">
-                  <Shield className="w-3.5 h-3.5 text-primary" />{t("Akses proyek ", "Project access ")}{accessSummary.isPublicRead ? t('Terbuka', 'Enabled') : t('Tertutup', 'Disabled')}
+                  <Shield className="size-3.5 text-primary" />{t('Akses publik: ', 'Public access: ')}{accessSummary.isPublicRead ? t('Terbuka', 'Enabled') : accessSummary.isComplete ? t('Tertutup', 'Disabled') : t('Belum dapat diperiksa', 'Could not verify')}
                 </span>
               )}
             </div>
@@ -420,7 +420,7 @@ export default function ProjectDetailPage() {
                       onClick={() => void handleVisibilityChange(opt.value)}
                       className={`text-left rounded-xl border p-3.5 transition-colors disabled:opacity-60 ${
                         active
-                          ? 'border-primary bg-lavender/40'
+                          ? 'border-primary bg-accent/40'
                           : 'border-border hover:bg-surface-subtle'
                       }`}
                     >
@@ -437,7 +437,7 @@ export default function ProjectDetailPage() {
 
             {/* Invite Link Box */}
             {canShareInvite && (
-              <div className="rounded-xl bg-lavender/50 border border-primary/20 p-4 space-y-2">
+              <div className="rounded-xl bg-accent/50 border border-primary/20 p-4 space-y-2">
                 <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5" />{t("Tautan undangan proyek", "Project invitation link")}
                 </p>
@@ -453,9 +453,13 @@ export default function ProjectDetailPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await navigator.clipboard.writeText(inviteLink)
-                      setCopiedInvite(true)
-                      setTimeout(() => setCopiedInvite(false), 2000)
+                      try {
+                        await navigator.clipboard.writeText(inviteLink)
+                        setCopiedInvite(true)
+                        setTimeout(() => setCopiedInvite(false), 2000)
+                      } catch {
+                        setError('Papan klip tidak tersedia. Salin tautan yang ditampilkan secara manual.')
+                      }
                     }}
                     className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shrink-0"
                   >
@@ -638,7 +642,7 @@ export default function ProjectDetailPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-2 mb-1">
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-info-surface text-teal px-2.5 py-0.5 rounded">
                                 {item.authorName}
                                 {item.authorRole ? ` • ${item.authorRole}` : ''}
                               </span>

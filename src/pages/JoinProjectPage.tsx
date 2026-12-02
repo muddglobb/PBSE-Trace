@@ -165,7 +165,7 @@ export default function JoinProjectPage() {
                   required
                   value={uriInput}
                   onChange={(e) => setUriInput(e.target.value)}
-                  placeholder="https://ketua.solidcommunity.net/trace/projects/....ttl"
+                  placeholder={t('Tempel tautan undangan', 'Paste invitation link')}
                   className="flex-1 text-xs font-mono border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
                 <button
@@ -187,7 +187,7 @@ export default function JoinProjectPage() {
             {sourceProject && (
               <div className="card p-6 space-y-5">
                 <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-lavender text-primary flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-accent text-primary flex items-center justify-center shrink-0">
                     <FolderOpen className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
@@ -217,8 +217,8 @@ export default function JoinProjectPage() {
                 </div>
 
                 {alreadyJoinedProject ? (
-                  <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#145E55]">
+                  <div className="rounded-xl bg-success-surface border border-teal/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-success-ink">
                       <CheckCircle2 className="w-5 h-5 shrink-0" />{t("Anda sudah bergabung dengan proyek ini (", "You’ve already joined this project (")}{alreadyJoinedProject.role}).
                     </div>
                     <Link
@@ -238,7 +238,7 @@ export default function JoinProjectPage() {
                         required
                         value={myRole}
                         onChange={(e) => setMyRole(e.target.value)}
-                        placeholder={t("Contoh: Pengembang backend, dokumentasi, peneliti", "Example: Backend developer, documentation lead, researcher")}
+                        placeholder={t("Contoh: Pengembang backend", "Example: Backend developer")}
                         className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                       />
                     </div>

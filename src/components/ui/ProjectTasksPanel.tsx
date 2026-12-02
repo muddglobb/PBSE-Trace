@@ -1,7 +1,8 @@
 import { categoryLabel } from '@/lib/categoryLabels'
 import { useLanguage } from '@/contexts/LanguageContext'
+import * as Dialog from '@radix-ui/react-dialog'
 import { translateMessage, type UiMessage } from '@/lib/uiMessages'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BadgeCheck,
@@ -54,27 +55,27 @@ function TaskStatusPill({
   const { t } = useLanguage()
   if (status === 'completed') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#DDF5EF] text-[#145E55]">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-success-surface text-success-ink">
         <CheckCircle2 className="w-3.5 h-3.5" />{t("Selesai", "Complete")}
       </span>
     )
   }
   if (hasSubmittedContribution) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#E1EDFF] text-[#214D71]">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-info-surface text-info-ink">
         <CheckCircle2 className="w-3.5 h-3.5" />{t("Kontribusi tercatat", "Contribution recorded")}
       </span>
     )
   }
   if (status === 'in-progress') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FFF1C7] text-[#694A08]">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-warning-surface text-warning-ink">
         <Clock className="w-3.5 h-3.5" />{t("Sedang dikerjakan", "In progress")}
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[#F0EFF5] text-[#505267]">
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-surface-subtle text-muted">
       <Circle className="w-3.5 h-3.5" />{t("Belum dikerjakan", "To do")}
     </span>
   )
@@ -107,6 +108,7 @@ export function ProjectTasksPanel({
 
   // Complete task -> Contribution modal state
   const [completingTask, setCompletingTask] = useState<ProjectTask | null>(null)
+  const completeTrigger = useRef<HTMLButtonElement | null>(null)
   const [contribTitle, setContribTitle] = useState('')
   const [contribDesc, setContribDesc] = useState('')
   const [contribCategory, setContribCategory] = useState<ContributionInput['category']>('development')
@@ -189,7 +191,9 @@ export function ProjectTasksPanel({
     }
   }
 
-  const handleOpenCompleteModal = (task: ProjectTask) => {
+  const handleOpenCompleteModal = (task: ProjectTask, trigger: HTMLButtonElement) => {
+    completeTrigger.current = trigger
+    setError(null)
     setCompletingTask(task)
     setContribTitle(task.title)
     setContribDesc(task.description)
@@ -311,7 +315,7 @@ export function ProjectTasksPanel({
 
       {error && <ErrorBanner message={error} onRetry={() => void loadTasksAndMembers()} />}
       {message && (
-        <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
+        <div className="rounded-xl bg-success-surface border border-teal/30 px-4 py-3 text-sm text-success-ink">
           {translateMessage(message, language)}
         </div>
       )}
@@ -493,7 +497,7 @@ export function ProjectTasksPanel({
                     {isAssignee && !isFinishedByAssignee && (
                       <button
                         type="button"
-                        onClick={() => handleOpenCompleteModal(task)}
+                        onClick={(event) => handleOpenCompleteModal(task, event.currentTarget)}
                         className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />{t("Selesaikan tugas", "Complete task")}
@@ -551,33 +555,36 @@ export function ProjectTasksPanel({
       )}
 
       {/* Complete Task -> Contribution Modal */}
-      {completingTask && (
-        <div
-          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="complete-task-title"
-        >
+      <Dialog.Root open={completingTask !== null} onOpenChange={(open) => {
+        if (!open && !submittingComplete) setCompletingTask(null)
+      }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content className="dialog-panel" onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (completeTrigger.current?.isConnected) completeTrigger.current.focus()
+            else document.getElementById('trace-main')?.focus()
+          }}>
           <form
             onSubmit={handleCompleteSubmit}
-            className="bg-surface rounded-2xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
+            className="space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="complete-task-title" className="font-bold text-lg text-ink">{t("Selesaikan tugas dan catat kontribusi", "Complete task and record contribution")}
-                </h3>
-                <p className="text-xs text-muted mt-0.5">{t("Pekerjaan Anda disimpan sebagai ", "Your work will be saved as a ")}<code className="text-ink">schema:CreativeWork</code>{t(" di Solid Pod Anda dan muncul di Kontribusi rekan.", " in your Solid Pod and listed under Team contributions.")}
-                </p>
+                <Dialog.Title className="font-bold text-xl">{t('Selesaikan tugas', 'Complete task')}</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted mt-1">{t('Simpan pekerjaan ini sebagai kontribusi di Pod Anda.', 'Save this work as a contribution in your Pod.')}</Dialog.Description>
               </div>
               <button
                 type="button"
                 onClick={() => setCompletingTask(null)}
+                disabled={submittingComplete}
                 aria-label={t("Tutup dialog", "Close dialog")}
-                className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle"
+                className="icon-button"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {error && <ErrorBanner message={error} />}
 
             <div>
               <label htmlFor="complete-title" className="block text-xs font-semibold text-ink mb-1">{t("Judul kontribusi (wajib)", "Contribution title (required)")}
@@ -640,14 +647,18 @@ export function ProjectTasksPanel({
             <div className="rounded-xl bg-surface-subtle p-3.5 space-y-2.5">
               <p className="text-xs font-semibold text-ink">{t("Lampirkan tautan bukti (opsional)", "Attach evidence link (optional)")}
               </p>
+              <label htmlFor="task-evidence-name" className="block text-sm font-medium">{t('Judul bukti', 'Evidence title')}</label>
               <input
+                id="task-evidence-name"
                 type="text"
                 value={evidenceName}
                 onChange={(e) => setEvidenceName(e.target.value)}
                 placeholder={t("Judul bukti, misalnya desain poster di Figma", "Evidence title, e.g. Poster design in Figma")}
                 className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
               />
+              <label htmlFor="task-evidence-url" className="block text-sm font-medium">{t('Tautan bukti', 'Evidence link')}</label>
               <input
+                id="task-evidence-url"
                 type="url"
                 value={evidenceUrl}
                 onChange={(e) => setEvidenceUrl(e.target.value)}
@@ -655,6 +666,8 @@ export function ProjectTasksPanel({
                 className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
               />
               {evidenceUrl.trim() && (
+                <label className="block text-sm font-medium">
+                {t('Deskripsi bukti', 'Evidence description')}
                 <input
                   type="text"
                   value={evidenceDesc}
@@ -662,6 +675,7 @@ export function ProjectTasksPanel({
                   placeholder={t("Deskripsi singkat bukti", "Short evidence description")}
                   className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-surface"
                 />
+                </label>
               )}
             </div>
 
@@ -669,6 +683,7 @@ export function ProjectTasksPanel({
               <button
                 type="button"
                 onClick={() => setCompletingTask(null)}
+                disabled={submittingComplete}
                 className="btn-secondary text-xs py-2 px-4"
               >{t("Batal", "Cancel")}
               </button>
@@ -682,8 +697,9 @@ export function ProjectTasksPanel({
               </button>
             </div>
           </form>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {inspectTask && (
         <JsonLdPreviewModal

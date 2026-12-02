@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, BadgeCheck, Paperclip } from 'lucide-react'
 import { LanguageSelect } from '@/components/ui/LanguageSelect'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 export default function LandingPage() {
@@ -10,13 +11,14 @@ export default function LandingPage() {
     <div className="trace-landing">
       <header className="landing-width landing-header">
         <Link to="/" className="trace-wordmark" aria-label={t('TRACE, halaman utama', 'TRACE home')}>TRACE</Link>
-        <LanguageSelect />
+        <div className="workspace-tools"><LanguageSelect /><ThemeToggle /></div>
       </header>
 
       <main>
+        <div className="landing-band">
         <section className="landing-width landing-intro">
           <div className="landing-copy">
-            <h1>{t('Catatan kontribusi proyek', 'Project contribution records')}</h1>
+            <h1>{t('Dokumentasikan hasil kerja proyek Anda.', 'Document your project work.')}</h1>
             <p>{t(
               'Simpan catatan pekerjaan, bukti, dan konfirmasi rekan di Solid Pod Anda. Pilih kontribusi yang ingin ditampilkan di portofolio.',
               'Keep work records, evidence, and peer reviews in your Solid Pod. Choose which contributions to share in your portfolio.',
@@ -41,6 +43,13 @@ export default function LandingPage() {
               </ul>
             </article>
           </figure>
+        </section>
+        </div>
+
+        <section className="landing-width landing-flow" aria-label={t('Alur kerja TRACE', 'How TRACE works')}>
+          <div><h2>{t('Catat pekerjaan', 'Record work')}</h2><p>{t('Kelompokkan hasil kerja berdasarkan proyek dan peran Anda.', 'Organise your work by project and role.')}</p></div>
+          <div><h2>{t('Lampirkan bukti', 'Attach evidence')}</h2><p>{t('Tambahkan berkas atau tautan, lalu minta rekan meninjau kontribusi.', 'Add files or links and ask teammates to review your contribution.')}</p></div>
+          <div><h2>{t('Pilih yang dibagikan', 'Choose what to share')}</h2><p>{t('Publikasikan kontribusi pilihan untuk lamaran atau laporan.', 'Publish selected contributions for an application or report.')}</p></div>
         </section>
 
         <section className="landing-width landing-privacy" aria-labelledby="landing-privacy-title">

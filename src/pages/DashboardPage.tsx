@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, FileText, Loader2, Paperclip, Plus } from 'lucide-react'
+import { ArrowRight, FileText, Paperclip, Plus } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { EvidenceCountBadge, LinkedReviewBadge, VisibilityBadge } from '@/components/ui/StatusBadge'
 import { ErrorBanner, PodConnectPrompt } from '@/components/ui/PodConnectPrompt'
+import { LoadingPanel } from '@/components/ui/LoadingPanel'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { useProjects } from '@/hooks/useProjects'
@@ -33,7 +34,7 @@ export default function DashboardPage() {
       <header className="trace-page-heading">
         <h1 className="trace-title">{t('Ringkasan', 'Overview')}</h1>
         <p className="text-muted">{ready ? displayName : t('Hubungkan Solid Pod untuk membuka catatan Anda.', 'Connect your Solid Pod to access your records.')}</p>
-        {ready && <Link to="/contributions?new=1" className="btn-primary mt-4 inline-flex items-center gap-2 text-sm md:hidden">
+        {ready && contributions.length > 0 && <Link to="/contributions?new=1" className="btn-primary mt-4 inline-flex items-center gap-2 text-sm md:hidden">
           <Plus size={17} aria-hidden="true" /> {t('Catat kontribusi', 'Record contribution')}
         </Link>}
       </header>
@@ -44,6 +45,14 @@ export default function DashboardPage() {
             void refreshProjects()
             void refreshContributions()
           }} />}
+
+          {withoutEvidence.length > 0 && (
+            <Link className="overview-evidence" to={`/contributions/detail?uri=${encodeURIComponent(withoutEvidence[0].uri)}&add=evidence`}>
+              <Paperclip size={20} aria-hidden="true" />
+              <span><strong className="block">{t('Tambahkan bukti', 'Add evidence')}</strong>{withoutEvidence[0].title}</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          )}
 
           <div className="overview-metrics">
             {stats.map(({ to, label, value }) => (
@@ -61,7 +70,7 @@ export default function DashboardPage() {
               {contributions.length > 0 && <Link to="/contributions">{t('Lihat semua', 'View all')} <ArrowRight size={16} aria-hidden="true" /></Link>}
             </header>
             {loading ? (
-              <p className="flex items-center gap-2 py-7 text-sm text-muted" role="status"><Loader2 size={17} className="animate-spin" aria-hidden="true" />{t('Memuat catatan…', 'Loading records…')}</p>
+              <LoadingPanel label={t('Memuat catatan…', 'Loading records…')} />
             ) : contributions.length === 0 ? (
               !error && <div className="overview-empty">
                 <FileText size={22} aria-hidden="true" />
@@ -71,7 +80,7 @@ export default function DashboardPage() {
                     ? t('Pilih proyek dan catat pekerjaan yang sudah Anda lakukan.', 'Choose a project and record the work you completed.')
                     : t('Buat proyek untuk mengelompokkan kontribusi dan bukti Anda.', 'Create a project to organise contributions and evidence.')}</p>
                 </div>
-                <Link className="btn-primary" to={projects.length > 0 ? '/contributions?new=1' : '/projects?new=1'}>
+                <Link className="btn-primary" to={projects.length > 0 ? '/contributions?new=1' : '/projects?new=1&continue=contribution'}>
                   {projects.length > 0 ? t('Catat kontribusi', 'Record contribution') : t('Buat proyek', 'Create project')}
                 </Link>
               </div>
@@ -98,13 +107,6 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {withoutEvidence.length > 0 && (
-            <Link className="overview-evidence" to={`/contributions/detail?uri=${encodeURIComponent(withoutEvidence[0].uri)}`}>
-              <Paperclip size={20} aria-hidden="true" />
-              <span>{t('Tambahkan bukti untuk', 'Add evidence for')} <strong>{withoutEvidence[0].title}</strong></span>
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-          )}
         </div>
       )}
     </AppShell>

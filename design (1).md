@@ -26,7 +26,7 @@ The visual identity should balance three qualities:
 
 - A contemporary productivity product with a warmer visual personality.
 - Soft, light backgrounds with strong ink-colored text.
-- Indigo as the main brand color, supported by teal, sky blue, lavender, coral, and sunny yellow.
+- Deep green for primary actions, with neutral surfaces and semantic status colors.
 - Rounded cards with consistent geometry, not excessive pill-shaped everything.
 - Evidence and contribution detail shown in clean, readable cards.
 - Small decorative details that make the product feel human without competing with information.
@@ -92,85 +92,32 @@ Avoid:
 
 ## 3. Color System
 
-### 3.1 Palette concept
+### 3.1 Mode terang dan gelap
 
-Use an **Indigo + Teal + Playful Pastels** system.
+TRACE memakai warna hijau dalam untuk tindakan utama, permukaan netral, dan warna semantik untuk status. Mode awal mengikuti sistem. Pengguna bisa memilih mode dari header dan preferensinya disimpan di browser.
 
-Indigo gives TRACE a recognizable product identity. Teal introduces freshness and helps distinguish positive, completed states. Lavender, pale sky, warm cream, and coral add personality to cards and illustrations.
+Sumber token ada di `src/index.css` dan dipetakan ke kelas Tailwind di `tailwind.config.ts`.
 
-The palette must remain functional. Bright accent colors are primarily for surfaces, decorative elements, and small highlights. Body text should use dark ink or a high-contrast semantic color.
+| Token | Terang | Gelap | Penggunaan |
+|---|---|---|---|
+| `background` | `#f6f7f3` | `#101b15` | Latar ruang kerja |
+| `surface` | `#ffffff` | `#17251d` | Kartu dan dialog |
+| `ink` | `#122018` | `#f2f7f3` | Teks dan judul |
+| `muted` | `#57675e` | `#b0c2b6` | Metadata |
+| `primary` | `#145a49` | `#91dfc1` | Tautan dan fokus |
+| `action` | `#145a49` | `#226a50` | Tombol dengan teks putih |
+| `accent` | `#def0e7` | `#203d30` | Navigasi aktif dan langkah berikutnya |
 
-### 3.2 Core color tokens
+Pasangan `success-surface` / `success-ink`, `warning-surface` / `warning-ink`, `info-surface` / `info-ink`, dan `danger-surface` / `danger-ink` membedakan status. Pertahankan teks dan ikon untuk menyampaikan makna. Gunakan skala netral 50–950, kelipatan 4 px untuk jarak, radius kontrol 8 px, dan radius panel 12 px.
 
-| Token | Hex | Intended use |
-|---|---|---|
-| `ink` | `#23243A` | Primary text, headings, high-emphasis icons. |
-| `ink-soft` | `#41445B` | Secondary headings and emphasis. |
-| `text-muted` | `#62677B` | Supporting text and metadata. |
-| `brand-primary` | `#5147D9` | Primary buttons, active navigation, links, selected controls. |
-| `brand-primary-hover` | `#3F36B8` | Hover and pressed primary actions. |
-| `brand-teal` | `#087F78` | Positive accents, selected completion states, secondary actions. |
-| `accent-coral` | `#D96C5F` | Decorative accent, illustration detail, non-text highlights. |
-| `accent-sun` | `#F4C95D` | Warm highlight surfaces, illustration details, small emphasis. |
-| `accent-lavender` | `#EAE7FF` | Project card surface, selected section background. |
-| `accent-sky` | `#DFF3FF` | Informational card surface, secondary visual section. |
-| `surface` | `#FFFFFF` | Cards, dialogs, menus, forms. |
-| `background` | `#F7F8FC` | Main app background. |
-| `border` | `#E4E6EF` | Card outlines, dividers, input borders. |
-| `surface-subtle` | `#F0F1F8` | Muted backgrounds, inactive surfaces. |
+### 3.2 Kontras
 
-### 3.3 Semantic status colors
+Targetkan WCAG 2.2 AA. Teks normal minimal 4.5:1, teks besar minimal 3:1, dan batas kontrol esensial serta indikator fokus minimal 3:1 terhadap sekitarnya. Periksa pasangan aktual di kedua mode.
 
-Status colors must always be paired with text and an icon. Never communicate status through color alone.
-
-| Status | Background | Text | Icon concept | Label |
-|---|---|---|---|---|
-| Peer-confirmed | `#DDF5EF` | `#145E55` | Check circle | “Peer-confirmed” / “Dikonfirmasi rekan” |
-| Pending | `#FFF1C7` | `#694A08` | Clock | “Menunggu konfirmasi” |
-| Information | `#E1EDFF` | `#214D71` | Info | “Informasi” |
-| Draft / not requested | `#F0EFF5` | `#505267` | Circle / pencil | “Belum diminta” / “Draft” |
-| Partial confirmation | `#FCEAD9` | `#70451E` | Circle alert | “Dikonfirmasi sebagian” |
-| Disputed | `#EEE8F2` | `#573B5D` | Message square warning | “Perlu klarifikasi” |
-| Error | `#F0EFF5` | `#343247` | Alert triangle | “Tidak berhasil” |
-
-For destructive actions, use a dark neutral warning treatment with a clear icon and confirmation dialog. Do not rely on a red-only visual signal.
-
-### 3.4 Contrast rules
-
-Target WCAG 2.2 AA:
-
-- Normal body text: contrast ratio of at least 4.5:1.
-- Large text: at least 3:1.
-- Essential UI component boundaries and graphical indicators: at least 3:1 against adjacent colors.
-- Never use color as the only way to communicate information.
-
-The suggested `ink`, `text-muted`, `brand-primary`, and semantic text colors are selected to provide strong contrast against the light surfaces in this palette. Re-check the actual implemented combinations with a contrast checker before release. A color token does not guarantee that every pairing is accessible.
-
-Reference: [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/), especially Success Criteria 1.4.1, 1.4.3, and 1.4.11.
-
-### 3.5 Color usage ratio
-
-Suggested visual balance across a typical dashboard:
-
-- 65–75% neutral background and white surfaces.
-- 15–20% brand indigo and teal.
-- 10–15% playful accents and pastel surfaces.
-
-Do not paint every card a different bright color. Use color to categorize or highlight, not to decorate every available space.
-
-### 3.6 Project color accents
-
-Each project can have one accent surface selected from a limited set:
-
-- Lavender `#EAE7FF`
-- Sky `#DFF3FF`
-- Mint `#DDF5EF`
-- Warm cream `#FFF1C7`
-- Soft coral `#FCE8E3`
-
-The accent should appear in a small icon tile or card edge, not as a full saturated panel behind long text.
+Referensi [WCAG 2.2](https://www.w3.org/TR/WCAG22/), khususnya 1.4.1, 1.4.3, dan 1.4.11.
 
 ---
+
 
 ## 4. Typography
 
@@ -276,7 +223,7 @@ Do not make every component pill-shaped. Reserve pill shapes for badges, filters
 
 ### 6.2 Borders
 
-Use `#E4E6EF` for standard borders. Use a stronger border or focus ring for active controls. Avoid using colored borders on every card.
+Use the semantic border token for standard panel borders. Use a stronger border or focus ring for active controls. Avoid using colored borders on every card.
 
 ### 6.3 Shadows
 

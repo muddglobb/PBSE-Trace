@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Catat kontribusi proyek, simpan bukti di Solid Pod, dan pilih catatan untuk portofolio." />
+    <meta property="og:title" content="TRACE — Catatan kontribusi" />
+    <meta property="og:description" content="Catat hasil kerja proyek dan bagikan kontribusi pilihan dari Solid Pod Anda." />
+    <script>
+      (() => {
+        let saved;
+        try { saved = localStorage.getItem('trace:theme'); } catch {}
+        const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : system;
+      })();
+    </script>
     <title>TRACE — Catatan kontribusi</title>
   </head>
   <body>

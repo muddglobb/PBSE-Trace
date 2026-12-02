@@ -20,16 +20,12 @@ import { ErrorBanner, POST_LOGIN_PATH_KEY } from '@/components/ui/PodConnectProm
 import { DEFAULT_SOLID_IDP, useSolidAuth } from '@/hooks/useSolidAuth'
 import {
   describeSolidError,
-  getResourceAccessSummary,
   getTraceContainerUrl,
   setResourceAgentRead,
   setResourcePublicRead,
 } from '@/lib/solid'
+import { auditPodAccess, type AuditedResource } from '@/services/accessAuditService'
 import { fallbackNameFromWebId } from '@/lib/utils'
-import { listProjects } from '@/services/projectService'
-import { listContributions } from '@/services/contributionService'
-import { listAllPodEvidences } from '@/services/evidenceService'
-import { listPortfolios } from '@/services/portfolioService'
 
 const IDP_PRESETS = [
   { label: 'solidcommunity.net', url: 'https://solidcommunity.net' },
@@ -37,15 +33,6 @@ const IDP_PRESETS = [
   { label: 'inrupt.net', url: 'https://login.inrupt.com' },
   { label: 'Local CSS (:3000)', url: 'http://localhost:3000' },
 ]
-
-interface AuditedResource {
-  kind: 'Proyek' | 'Kontribusi' | 'Bukti' | 'Portofolio'
-  title: string
-  uri: string
-  binaryUri?: string
-  isPublicRead: boolean
-  agentReadWebIds: string[]
-}
 
 export default function SettingsPage() {
   const { t, language } = useLanguage()
@@ -82,8 +69,9 @@ export default function SettingsPage() {
 
   // D4: Privacy & ACL Audit state
   const [auditing, setAuditing] = useState(false)
-  const [auditDone, setAuditDone] = useState(false)
+  const [auditResult, setAuditResult] = useState<{ pod: string; complete: boolean } | null>(null)
   const [auditItems, setAuditItems] = useState<AuditedResource[]>([])
+  const displayedAudit = auditResult?.pod === podUrl ? auditResult : null
   const [auditError, setAuditError] = useState<string | null>(null)
   const [auditMessage, setAuditMessage] = useState<UiMessage | null>(null)
   const [revokingKey, setRevokingKey] = useState<string | null>(null)
@@ -104,49 +92,11 @@ export default function SettingsPage() {
     setAuditing(true)
     setAuditError(null)
     setAuditMessage(null)
+    setAuditResult(null)
     try {
-      const [projects, contributions, evidences, portfolios] = await Promise.all([
-        listProjects(session, podUrl).catch(() => []),
-        listContributions(session, podUrl).catch(() => []),
-        listAllPodEvidences(session, podUrl).catch(() => []),
-        listPortfolios(session, podUrl).catch(() => []),
-      ])
-
-      const candidates: Array<{
-        kind: AuditedResource['kind']
-        title: string
-        uri: string
-        binaryUri?: string
-      }> = [
-        ...projects.map((p) => ({ kind: 'Proyek' as const, title: p.title, uri: p.uri })),
-        ...contributions.map((c) => ({ kind: 'Kontribusi' as const, title: c.title, uri: c.uri })),
-        ...evidences.map((e) => ({
-          kind: 'Bukti' as const,
-          title: e.name,
-          uri: e.uri,
-          binaryUri: e.kind === 'file' ? e.resourceUri : undefined,
-        })),
-        ...portfolios.map((pf) => ({ kind: 'Portofolio' as const, title: pf.title, uri: pf.uri })),
-      ]
-
-      const summaries = await Promise.allSettled(
-        candidates.map(async (item): Promise<AuditedResource> => {
-          const summary = await getResourceAccessSummary(session, item.uri)
-          return {
-            ...item,
-            isPublicRead: summary.isPublicRead,
-            agentReadWebIds: summary.agentReadWebIds,
-          }
-        })
-      )
-
-      const exposed = summaries
-        .filter((r): r is PromiseFulfilledResult<AuditedResource> => r.status === 'fulfilled')
-        .map((r) => r.value)
-        .filter((item) => item.isPublicRead || item.agentReadWebIds.length > 0)
-
-      setAuditItems(exposed)
-      setAuditDone(true)
+      const result = await auditPodAccess(session, podUrl)
+      setAuditItems(result.items)
+      setAuditResult({ pod: podUrl, complete: result.isComplete })
     } catch (err) {
       setAuditError(describeSolidError(err, 'Gagal memindai izin akses (ACL) pada Solid Pod.'))
     } finally {
@@ -161,7 +111,7 @@ export default function SettingsPage() {
     try {
       await setResourcePublicRead(session, item.uri, false)
       if (item.binaryUri) {
-        await setResourcePublicRead(session, item.binaryUri, false).catch(() => {})
+        await setResourcePublicRead(session, item.binaryUri, false)
       }
       setAuditItems((prev) =>
         prev
@@ -183,7 +133,7 @@ export default function SettingsPage() {
     try {
       await setResourceAgentRead(session, item.uri, agentWebId, false)
       if (item.binaryUri) {
-        await setResourceAgentRead(session, item.binaryUri, agentWebId, false).catch(() => {})
+        await setResourceAgentRead(session, item.binaryUri, agentWebId, false)
       }
       setAuditItems((prev) =>
         prev
@@ -224,14 +174,14 @@ export default function SettingsPage() {
                 {isInitializingPod ? t('Menyiapkan /trace/…', 'Setting up /trace/…') : t("Memuat…", "Loading…")}
               </span>
             ) : isLoggedIn && podReady ? (
-              <span className="inline-flex items-center gap-1 text-xs bg-[#DDF5EF] text-[#145E55] font-semibold px-2.5 py-1 rounded-full">
+              <span className="inline-flex items-center gap-1 text-xs bg-success-surface text-success-ink font-semibold px-2.5 py-1 rounded-full">
                 <CheckCircle2 className="w-3.5 h-3.5" />{t("Terhubung", "Connected")}
               </span>
             ) : isLoggedIn ? (
-              <span className="inline-flex items-center gap-1 text-xs bg-[#FFF1C7] text-[#694A08] font-semibold px-2.5 py-1 rounded-full">{t("Terhubung · perlu penyiapan", "Connected · setup required")}
+              <span className="inline-flex items-center gap-1 text-xs bg-warning-surface text-warning-ink font-semibold px-2.5 py-1 rounded-full">{t("Terhubung · perlu penyiapan", "Connected · setup required")}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs bg-[#FDECEA] text-danger-ink font-semibold px-2.5 py-1 rounded-full">
+              <span className="inline-flex items-center gap-1 text-xs bg-danger-surface text-danger-ink font-semibold px-2.5 py-1 rounded-full">
                 <XCircle className="w-3.5 h-3.5" />{t("Belum terhubung", "Not connected")}
               </span>
             )}
@@ -285,7 +235,7 @@ export default function SettingsPage() {
                       href={getTraceContainerUrl(podUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-primary bg-lavender/40 px-3.5 py-2.5 rounded-lg break-all font-mono flex items-center justify-between gap-2 hover:underline"
+                      className="text-xs text-primary bg-accent/40 px-3.5 py-2.5 rounded-lg break-all font-mono flex items-center justify-between gap-2 hover:underline"
                     >
                       <span>{getTraceContainerUrl(podUrl)}</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -308,7 +258,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white px-4 py-2.5 rounded-lg transition-colors"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-danger-ink border border-coral/30 bg-danger-surface hover:bg-danger-action hover:text-white px-4 py-2.5 rounded-lg transition-colors"
                 >
                   <Unplug className="w-4 h-4" />{t("Putuskan koneksi", "Disconnect")}
                 </button>
@@ -341,7 +291,7 @@ export default function SettingsPage() {
                       onClick={() => setIdp(preset.url)}
                       className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
                         idp === preset.url
-                          ? 'bg-lavender text-primary border-primary/30 font-semibold'
+                          ? 'bg-accent text-primary border-primary/30 font-semibold'
                           : 'bg-surface-subtle text-muted border-border hover:text-ink'
                       }`}
                     >
@@ -381,7 +331,7 @@ export default function SettingsPage() {
               </div>
               <button
                 type="button"
-                disabled={auditing}
+                disabled={auditing || revokingKey !== null}
                 onClick={() => void handleRunAclAudit()}
                 className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shrink-0"
               >
@@ -394,20 +344,26 @@ export default function SettingsPage() {
               </button>
             </div>
 
-            {auditError && <ErrorBanner message={auditError} />}
+            {auditError && <ErrorBanner message={auditError} onRetry={() => void handleRunAclAudit()} />}
+            {displayedAudit && !displayedAudit.complete && (
+              <div className="notice notice-warning" role="status">
+                <p className="font-semibold">{t('Pemeriksaan akses belum lengkap', 'Access check is incomplete')}</p>
+                <p>{t('Beberapa berkas atau izin tidak dapat dibaca. Periksa koneksi Pod lalu coba lagi.', 'Some records or permissions could not be read. Check your Pod connection and try again.')}</p>
+              </div>
+            )}
             {auditMessage && (
-              <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-2.5 text-xs text-[#145E55]">
+              <div className="notice notice-success" role="status">
                 {translateMessage(auditMessage, language)}
               </div>
             )}
 
-            {auditDone && auditItems.length === 0 && (
-              <div className="rounded-xl bg-surface-subtle p-4 text-xs text-ink-soft flex items-center gap-2">
-                <Lock className="w-4 h-4 text-teal shrink-0" />{t("Proyek, kontribusi, bukti, dan portofolio bersifat privat.", "Projects, contributions, evidence, and portfolios have no active public or collaborator access.")}
+            {displayedAudit?.complete && auditItems.length === 0 && (
+              <div className="notice flex items-center gap-2" role="status">
+                <Lock className="size-4 shrink-0" aria-hidden="true" />{t('Tidak ditemukan akses publik atau akses lewat WebID pada berkas yang diperiksa.', 'No public or WebID access was found on the checked records.')}
               </div>
             )}
 
-            {auditItems.length > 0 && (
+            {displayedAudit && auditItems.length > 0 && (
               <div className="space-y-3">
                 {auditItems.map((item) => (
                   <div
@@ -416,7 +372,7 @@ export default function SettingsPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-[11px] font-semibold text-primary bg-lavender px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-semibold text-primary bg-accent px-2 py-0.5 rounded-full">
                           {translateMessage(item.kind, language)}
                         </span>
                         <p className="text-sm font-semibold text-ink mt-1">{item.title}</p>
@@ -426,9 +382,9 @@ export default function SettingsPage() {
                       {item.isPublicRead && (
                         <button
                           type="button"
-                          disabled={revokingKey === `${item.uri}:public`}
+                          disabled={revokingKey !== null}
                           onClick={() => void handleRevokePublic(item)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white px-2.5 py-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-danger-surface hover:bg-danger-action hover:text-white px-2.5 py-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-60"
                         >
                           <Globe className="w-3.5 h-3.5" />
                           {revokingKey === `${item.uri}:public` ? t('Mencabut…', 'Revoking…') : t("Cabut akses publik", "Revoke public access")}
@@ -448,7 +404,7 @@ export default function SettingsPage() {
                             <span className="font-mono text-ink-soft break-all">{agent}</span>
                             <button
                               type="button"
-                              disabled={revokingKey === `${item.uri}:${agent}`}
+                              disabled={revokingKey !== null}
                               onClick={() => void handleRevokeAgent(item, agent)}
                               className="inline-flex items-center gap-1 text-danger-ink font-semibold hover:underline shrink-0 disabled:opacity-60"
                             >

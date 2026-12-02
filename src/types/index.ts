@@ -41,6 +41,7 @@ export interface SolidProfile {
 export interface ResourceAccessSummary {
   isPublicRead: boolean
   agentReadWebIds: string[]
+  isComplete: boolean
 }
 
 export interface ProjectMember {

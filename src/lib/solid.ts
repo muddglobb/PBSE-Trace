@@ -295,7 +295,7 @@ export async function setResourcePublicRead(
   enabled: boolean
 ): Promise<void> {
   const cleanUrl = toResourceUrl(resourceUrl)
-  await universalAccess.setPublicAccess(
+  const access = await universalAccess.setPublicAccess(
     cleanUrl,
     {
       read: enabled,
@@ -306,6 +306,9 @@ export async function setResourcePublicRead(
     },
     { fetch: session.fetch }
   )
+  if (access?.read !== enabled) {
+    throw new Error('Perubahan akses baca belum dapat dikonfirmasi oleh Solid Pod.')
+  }
 }
 
 /**
@@ -318,7 +321,7 @@ export async function setResourceAgentRead(
   enabled: boolean
 ): Promise<void> {
   const cleanUrl = toResourceUrl(resourceUrl)
-  await universalAccess.setAgentAccess(
+  const access = await universalAccess.setAgentAccess(
     cleanUrl,
     agentWebId,
     {
@@ -330,6 +333,9 @@ export async function setResourceAgentRead(
     },
     { fetch: session.fetch }
   )
+  if (access?.read !== enabled) {
+    throw new Error('Perubahan akses baca belum dapat dikonfirmasi oleh Solid Pod.')
+  }
 }
 
 /**
@@ -342,26 +348,18 @@ export async function getResourceAccessSummary(
   const cleanUrl = toResourceUrl(resourceUrl)
   const ownerWebId = session.info.webId
 
-  let isPublicRead = false
-  let agentReadWebIds: string[] = []
+  const [publicResult, agentResult] = await Promise.allSettled([
+    universalAccess.getPublicAccess(cleanUrl, { fetch: session.fetch }),
+    universalAccess.getAgentAccessAll(cleanUrl, { fetch: session.fetch }),
+  ])
+  const publicAccess = publicResult.status === 'fulfilled' ? publicResult.value : null
+  const agentAccess = agentResult.status === 'fulfilled' ? agentResult.value : null
 
-  try {
-    const pub = await universalAccess.getPublicAccess(cleanUrl, { fetch: session.fetch })
-    isPublicRead = Boolean(pub?.read)
-  } catch {
-    isPublicRead = false
+  return {
+    isPublicRead: Boolean(publicAccess?.read),
+    agentReadWebIds: Object.entries(agentAccess ?? {})
+      .filter(([webId, modes]) => webId !== ownerWebId && Boolean(modes?.read))
+      .map(([webId]) => webId),
+    isComplete: publicAccess != null && agentAccess != null,
   }
-
-  try {
-    const agents = await universalAccess.getAgentAccessAll(cleanUrl, { fetch: session.fetch })
-    if (agents) {
-      agentReadWebIds = Object.entries(agents)
-        .filter(([webId, modes]) => webId !== ownerWebId && Boolean(modes?.read))
-        .map(([webId]) => webId)
-    }
-  } catch {
-    agentReadWebIds = []
-  }
-
-  return { isPublicRead, agentReadWebIds }
 }

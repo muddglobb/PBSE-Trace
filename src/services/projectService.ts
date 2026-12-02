@@ -278,7 +278,8 @@ export async function getProject(
 
 export async function listProjects(
   session: Session,
-  podUrl: string
+  podUrl: string,
+  onUnreadable?: (url: string) => void
 ): Promise<Project[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'projects')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
@@ -290,6 +291,12 @@ export async function listProjects(
   const results = await Promise.allSettled(
     resourceUrls.map((url) => getProject(url, session.fetch))
   )
+
+  if (onUnreadable) {
+    results.forEach((result, index) => {
+      if (result.status === 'rejected' || !result.value) onUnreadable(resourceUrls[index])
+    })
+  }
 
   const projects: Project[] = []
   for (const res of results) {

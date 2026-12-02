@@ -1,7 +1,13 @@
 import { categoryLabel } from '@/lib/categoryLabels'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import type { z } from 'zod'
+import { FieldMessage } from '@/components/ui/FieldMessage'
+import { LoadingPanel } from '@/components/ui/LoadingPanel'
+import { RECORD_PAGE_SIZE, RecordPagination } from '@/components/ui/RecordPagination'
 import {
   Archive,
   Calendar,
@@ -43,20 +49,25 @@ const emptyForm: ProjectInput = {
 export default function ProjectsPage() {
   const { t, locale, language } = useLanguage()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const continueContribution = searchParams.get('continue') === 'contribution'
   const { isLoggedIn, podReady } = useSolidAuth()
   const { projects, loading, error, refresh, add, toggleArchive, remove } = useProjects()
   const { contributions } = useContributions()
 
   const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
-  const [form, setForm] = useState<ProjectInput>(emptyForm)
-  const [saving, setSaving] = useState(false)
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting: saving } } = useForm<z.input<typeof projectInputSchema>, unknown, ProjectInput>({
+    resolver: zodResolver(projectInputSchema),
+    defaultValues: emptyForm,
+  })
   const [formError, setFormError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [showArchived, setShowArchived] = useState(false)
   const [inspectProject, setInspectProject] = useState<Project | null>(null)
 
   const handleOpenNew = () => {
-    setForm(emptyForm)
+    reset(emptyForm)
     setFormError(null)
     setShowForm(true)
   }
@@ -64,29 +75,27 @@ export default function ProjectsPage() {
   const handleCloseForm = () => {
     setShowForm(false)
     if (searchParams.has('new')) {
-      searchParams.delete('new')
-      setSearchParams(searchParams, { replace: true })
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('new')
+        next.delete('continue')
+        return next
+      }, { replace: true })
     }
   }
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
+  const saveProject = async (values: ProjectInput) => {
     setFormError(null)
-    const parsed = projectInputSchema.safeParse(form)
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message || 'Periksa kembali isian form.')
-      return
-    }
-
-    setSaving(true)
     try {
-      await add(parsed.data)
-      setForm(emptyForm)
+      const project = await add(values)
+      if (continueContribution) {
+        navigate(`/contributions?new=1&project=${encodeURIComponent(project.thingUri)}`, { replace: true })
+        return
+      }
+      reset(emptyForm)
       handleCloseForm()
     } catch (err) {
       setFormError(describeSolidError(err, 'Gagal menyimpan proyek ke Solid Pod.'))
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -100,6 +109,9 @@ export default function ProjectsPage() {
       (p.organizationName || '').toLowerCase().includes(q)
     )
   })
+
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / RECORD_PAGE_SIZE) - 1))
+  const visibleRecords = filtered.slice(currentPage * RECORD_PAGE_SIZE, (currentPage + 1) * RECORD_PAGE_SIZE)
 
   return (
     <AppShell>
@@ -136,7 +148,7 @@ export default function ProjectsPage() {
 
           {/* Create Project Form */}
           {showForm && (
-            <form onSubmit={handleSubmit} className="card p-6 space-y-5 border-primary/30">
+            <form noValidate onSubmit={handleSubmit(saveProject)} className="card p-6 space-y-5 border-primary/30" aria-busy={saving}>
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-bold text-lg text-ink">{t("Buat proyek", "Create a project")}</h2>
@@ -148,7 +160,7 @@ export default function ProjectsPage() {
                   type="button"
                   onClick={handleCloseForm}
                   aria-label={t("Tutup formulir", "Close form")}
-                  className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle"
+                  className="icon-button"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -164,11 +176,14 @@ export default function ProjectsPage() {
                     id="proj-title"
                     type="text"
                     required
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder={t("Contoh: Seminar Teknologi Kampus 2026", "Example: Campus Technology Seminar 2026")}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder={t("Contoh: Seminar kampus", "Example: Campus seminar")}
+
+                      {...register("title")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.title)}
+                      aria-describedby={errors.title ? "proj-title-error" : undefined}
                   />
+                    <FieldMessage id="proj-title-error" message={errors.title?.message} />
                 </div>
 
                 <div>
@@ -176,9 +191,11 @@ export default function ProjectsPage() {
                   </label>
                   <select
                     id="proj-category"
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                      {...register("category")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.category)}
+                      aria-describedby={errors.category ? "proj-category-error" : undefined}
                   >
                     {PROJECT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -186,6 +203,7 @@ export default function ProjectsPage() {
                       </option>
                     ))}
                   </select>
+                    <FieldMessage id="proj-category-error" message={errors.category?.message} />
                 </div>
 
                 <div>
@@ -195,11 +213,14 @@ export default function ProjectsPage() {
                     id="proj-role"
                     type="text"
                     required
-                    value={form.role}
-                    onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    placeholder={t("Contoh: Koordinator acara atau pengembang frontend", "Example: Event coordinator or frontend developer")}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder={t("Contoh: Koordinator acara", "Example: Event coordinator")}
+
+                      {...register("role")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.role)}
+                      aria-describedby={errors.role ? "proj-role-error" : undefined}
                   />
+                    <FieldMessage id="proj-role-error" message={errors.role?.message} />
                 </div>
 
                 <div>
@@ -208,11 +229,14 @@ export default function ProjectsPage() {
                   <input
                     id="proj-org"
                     type="text"
-                    value={form.organizationName ?? ''}
-                    onChange={(e) => setForm({ ...form, organizationName: e.target.value })}
-                    placeholder={t("Contoh: BEM fakultas atau Laboratorium Rekayasa Perangkat Lunak", "Example: Student Council or Software Engineering Lab")}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder={t("Contoh: BEM fakultas", "Example: Student council")}
+
+                      {...register("organizationName")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.organizationName)}
+                      aria-describedby={errors.organizationName ? "proj-org-error" : undefined}
                   />
+                    <FieldMessage id="proj-org-error" message={errors.organizationName?.message} />
                 </div>
 
                 <div>
@@ -222,10 +246,13 @@ export default function ProjectsPage() {
                     id="proj-start"
                     type="date"
                     required
-                    value={form.startedAt}
-                    onChange={(e) => setForm({ ...form, startedAt: e.target.value })}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                      {...register("startedAt")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.startedAt)}
+                      aria-describedby={errors.startedAt ? "proj-start-error" : undefined}
                   />
+                    <FieldMessage id="proj-start-error" message={errors.startedAt?.message} />
                 </div>
 
                 <div>
@@ -234,10 +261,13 @@ export default function ProjectsPage() {
                   <input
                     id="proj-end"
                     type="date"
-                    value={form.endedAt ?? ''}
-                    onChange={(e) => setForm({ ...form, endedAt: e.target.value || undefined })}
-                    className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                      {...register("endedAt")}
+                      className="form-control w-full"
+                      aria-invalid={Boolean(errors.endedAt)}
+                      aria-describedby={errors.endedAt ? "proj-end-error" : undefined}
                   />
+                    <FieldMessage id="proj-end-error" message={errors.endedAt?.message} />
                 </div>
               </div>
 
@@ -248,11 +278,14 @@ export default function ProjectsPage() {
                   id="proj-desc"
                   rows={3}
                   required
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder={t("Jelaskan kegiatan dan tujuan proyek secara singkat.", "Briefly describe the project and its objectives.")}
-                  className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                    {...register("description")}
+                    className="form-control w-full"
+                    aria-invalid={Boolean(errors.description)}
+                    aria-describedby={errors.description ? "proj-desc-error" : undefined}
                 />
+                  <FieldMessage id="proj-desc-error" message={errors.description?.message} />
               </div>
 
               <div>
@@ -260,16 +293,17 @@ export default function ProjectsPage() {
                 </label>
                 <select
                   id="proj-visibility"
-                  value={form.visibility}
-                  onChange={(e) =>
-                    setForm({ ...form, visibility: e.target.value as ProjectInput['visibility'] })
-                  }
-                  className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                    {...register("visibility")}
+                    className="form-control w-full"
+                    aria-invalid={Boolean(errors.visibility)}
+                    aria-describedby={errors.visibility ? "proj-visibility-error" : undefined}
                 >
                   <option value="private">{t("Privat. Hanya Anda yang dapat mengakses proyek.", "Private. Only you can access the project.")}</option>
                   <option value="collaborator">{t("Khusus undangan. Undang rekan lewat WebID setelah menyimpan.", "Invite only. Invite teammates by WebID after saving.")}</option>
                   <option value="public">{t("Terbuka lewat tautan. Siapa pun yang memiliki tautan undangan dapat bergabung.", "Open by link. Anyone with the invitation link can join.")}</option>
                 </select>
+                  <FieldMessage id="proj-visibility-error" message={errors.visibility?.message} />
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
@@ -281,7 +315,7 @@ export default function ProjectsPage() {
                   className="btn-primary text-sm inline-flex items-center gap-2 disabled:opacity-60"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {saving ? t("Menyimpan ke Pod…", "Saving to Pod…") : t("Simpan proyek", "Save project")}
+                  {saving ? t('Menyimpan ke Pod…', 'Saving to Pod…') : continueContribution ? t('Simpan dan catat kontribusi', 'Save and record contribution') : t('Simpan proyek', 'Save project')}
                 </button>
               </div>
             </form>
@@ -295,16 +329,16 @@ export default function ProjectsPage() {
                 <input
                   type="search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(0) }}
                   placeholder={t("Cari proyek atau peran…", "Search by project or role…")}
                   className="w-full text-sm border border-border rounded-xl pl-10 pr-4 py-2 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-ink-soft cursor-pointer">
+              <label className="inline-flex min-h-11 items-center gap-2 text-xs font-medium text-ink-soft cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showArchived}
-                  onChange={(e) => setShowArchived(e.target.checked)}
+                  onChange={(e) => { setShowArchived(e.target.checked); setPage(0) }}
                   className="rounded border-border text-primary focus:ring-primary"
                 />{t("Tampilkan proyek yang diarsipkan", "Show archived projects")}
               </label>
@@ -313,9 +347,7 @@ export default function ProjectsPage() {
 
           {/* Project List */}
           {loading ? (
-            <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat proyek dari Solid Pod…", "Loading projects from Solid Pod…")}
-            </div>
+            <LoadingPanel label={t("Memuat proyek dari Solid Pod…", "Loading projects from Solid Pod…")} />
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={<FolderOpen className="w-12 h-12 text-border" />}
@@ -339,7 +371,7 @@ export default function ProjectsPage() {
             />
           ) : (
             <div className="record-list">
-              {filtered.map((project) => {
+              {visibleRecords.map((project) => {
                 const count = contributions.filter((c) =>
                   contributionBelongsToProject(c.projectUri, project)
                 ).length
@@ -351,7 +383,7 @@ export default function ProjectsPage() {
                     <div>
                       <div className="flex items-start justify-between gap-3 mb-3">
                         <div className="flex flex-wrap items-center gap-x-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded bg-lavender text-primary">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded bg-accent text-primary">
                             <FolderOpen className="w-5 h-5" />
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -359,7 +391,7 @@ export default function ProjectsPage() {
                               {categoryLabel(project.category, language)}
                             </span>
                             {(project.sharedSourceUri || project.members.length > 0) && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky text-teal">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-info-surface text-teal">
                                 <Users className="w-3 h-3" />
                                 {project.sharedSourceUri
                                   ? t('Bergabung', 'Joined')
@@ -436,6 +468,7 @@ export default function ProjectsPage() {
                   </div>
                 )
               })}
+              <RecordPagination page={currentPage} total={filtered.length} onChange={setPage} />
             </div>
           )}
         </div>

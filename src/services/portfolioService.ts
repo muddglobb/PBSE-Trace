@@ -167,7 +167,8 @@ export function datasetToPortfolio(
 
 export async function listPortfolios(
   session: Session,
-  podUrl: string
+  podUrl: string,
+  onUnreadable?: (url: string) => void
 ): Promise<Portfolio[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'portfolios')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
@@ -181,6 +182,12 @@ export async function listPortfolios(
       return datasetToPortfolio(ds, url)
     })
   )
+
+  if (onUnreadable) {
+    results.forEach((result, index) => {
+      if (result.status === 'rejected' || !result.value) onUnreadable(resourceUrls[index])
+    })
+  }
 
   return results
     .filter((r): r is PromiseFulfilledResult<Portfolio | null> => r.status === 'fulfilled')

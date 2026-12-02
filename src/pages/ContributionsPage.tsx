@@ -1,7 +1,10 @@
 import { categoryLabel } from '@/lib/categoryLabels'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import type { z } from 'zod'
 import { FileText, Loader2, Plus, Search, X } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import {
@@ -10,6 +13,9 @@ import {
   VisibilityBadge,
 } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, PodConnectPrompt } from '@/components/ui/PodConnectPrompt'
+import { FieldMessage } from '@/components/ui/FieldMessage'
+import { LoadingPanel } from '@/components/ui/LoadingPanel'
+import { RECORD_PAGE_SIZE, RecordPagination } from '@/components/ui/RecordPagination'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { useProjects } from '@/hooks/useProjects'
 import { useContributions } from '@/hooks/useContributions'
@@ -26,6 +32,20 @@ import {
   type ContributionInput,
 } from '@/lib/validation'
 
+function contributionDefaults(projectUri: string): ContributionInput {
+  return {
+    projectUri,
+    title: '',
+    description: '',
+    category: 'development',
+    startedAt: new Date().toISOString().slice(0, 10),
+    endedAt: undefined,
+    outputSummary: undefined,
+    status: 'Recorded',
+    visibility: 'private',
+  }
+}
+
 export default function ContributionsPage() {
   const { t, locale, language } = useLanguage()
   const navigate = useNavigate()
@@ -35,37 +55,33 @@ export default function ContributionsPage() {
   const { contributions, loading, error, refresh, add } = useContributions()
 
   const prefilledProject = searchParams.get('project') || ''
-  const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
-  const [form, setForm] = useState<ContributionInput>({
-    projectUri: prefilledProject,
-    title: '',
-    description: '',
-    category: 'development',
-    startedAt: new Date().toISOString().slice(0, 10),
-    endedAt: undefined,
-    outputSummary: undefined,
-    status: 'Recorded',
-    visibility: 'private',
+  const newRequested = searchParams.get('new') === '1'
+  const [showForm, setShowForm] = useState(newRequested)
+  const { register, handleSubmit, reset, getValues, setValue, formState: { errors, isSubmitting: saving } } = useForm<z.input<typeof contributionInputSchema>, unknown, ContributionInput>({
+    resolver: zodResolver(contributionInputSchema),
+    defaultValues: contributionDefaults(prefilledProject),
   })
-  const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
 
   const projectMap = new Map(projects.map((p) => [p.thingUri, p]))
 
+  useEffect(() => {
+    if (newRequested) setShowForm(true)
+  }, [newRequested])
+
+  useEffect(() => {
+    if (!showForm || projects.length === 0) return
+    const chosen = getValues('projectUri')
+    if (projects.some((item) => item.thingUri === chosen)) return
+    const preferred = projects.find((item) => item.thingUri === prefilledProject)
+    setValue('projectUri', preferred?.thingUri ?? projects[0].thingUri)
+  }, [getValues, prefilledProject, projects, setValue, showForm])
+
   const handleOpenNew = () => {
-    setForm({
-      projectUri: prefilledProject || projects[0]?.thingUri || '',
-      title: '',
-      description: '',
-      category: 'development',
-      startedAt: new Date().toISOString().slice(0, 10),
-      endedAt: undefined,
-      outputSummary: undefined,
-      status: 'Recorded',
-      visibility: 'private',
-    })
+    reset(contributionDefaults(prefilledProject || projects[0]?.thingUri || ''))
     setFormError(null)
     setShowForm(true)
   }
@@ -79,23 +95,10 @@ export default function ContributionsPage() {
     }
   }
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
+  const saveContribution = async (values: ContributionInput) => {
     setFormError(null)
-    const effectiveProjectUri = form.projectUri || projects[0]?.thingUri || ''
-    const parsed = contributionInputSchema.safeParse({
-      ...form,
-      projectUri: effectiveProjectUri,
-    })
-
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message || 'Periksa kembali isian kontribusi.')
-      return
-    }
-
-    setSaving(true)
     try {
-      const targetProject = projectMap.get(parsed.data.projectUri)
+      const targetProject = projectMap.get(values.projectUri)
       const isTeamProject = Boolean(
         targetProject &&
           (targetProject.members.length > 0 ||
@@ -104,11 +107,11 @@ export default function ContributionsPage() {
       )
 
       const created = await add({
-        ...parsed.data,
+        ...values,
         visibility:
-          parsed.data.visibility === 'private' && isTeamProject
+          values.visibility === 'private' && isTeamProject
             ? 'collaborator'
-            : parsed.data.visibility,
+            : values.visibility,
       })
 
       // Automatically sync per-project team feed & grant read ACL to teammates
@@ -132,11 +135,9 @@ export default function ContributionsPage() {
       }
 
       handleCloseForm()
-      navigate(`/contributions/detail?uri=${encodeURIComponent(created.uri)}`)
+      navigate(`/contributions/detail?uri=${encodeURIComponent(created.uri)}&add=evidence`)
     } catch (err) {
       setFormError(describeSolidError(err, 'Gagal menyimpan kontribusi ke Solid Pod.'))
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -151,6 +152,9 @@ export default function ContributionsPage() {
       projName.toLowerCase().includes(q)
     )
   })
+
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / RECORD_PAGE_SIZE) - 1))
+  const visibleRecords = filtered.slice(currentPage * RECORD_PAGE_SIZE, (currentPage + 1) * RECORD_PAGE_SIZE)
 
   return (
     <AppShell>
@@ -179,18 +183,18 @@ export default function ContributionsPage() {
 
           {/* Quick Log Contribution Form */}
           {showForm && (
-            <form onSubmit={handleSubmit} className="card p-6 space-y-5 border-primary/30">
+            <form noValidate onSubmit={handleSubmit(saveContribution)} className="card p-6 space-y-5 border-primary/30" aria-busy={saving}>
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-bold text-lg text-ink">{t("Catat kontribusi", "Record a contribution")}</h2>
-                  <p className="text-xs text-muted">{t('Catatan tersimpan dengan akses privat. Setelah menyimpan, tambahkan bukti atau minta konfirmasi rekan.', 'Your record is private by default. After saving, you can add evidence or request a peer review.')}
+                  <p className="text-sm text-muted">{t('Catatan proyek tim dapat dibaca rekan proyek. Anda bisa menambahkan bukti setelah menyimpan.', 'Team project records can be read by teammates. You can add evidence after saving.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleCloseForm}
                   aria-label={t("Tutup formulir", "Close form")}
-                  className="p-1.5 rounded-lg text-muted hover:bg-surface-subtle"
+                  className="icon-button"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -199,9 +203,9 @@ export default function ContributionsPage() {
               {formError && <ErrorBanner message={formError} />}
 
               {!loadingProjects && projects.length === 0 ? (
-                <div className="rounded-xl bg-[#FFF1C7] text-[#694A08] p-4 text-sm flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl bg-warning-surface text-warning-ink p-4 text-sm flex flex-wrap items-center justify-between gap-3">
                   <span>{t("Buat proyek sebelum mencatat kontribusi.", "Create a project before recording a contribution.")}</span>
-                  <Link to="/projects?new=1" className="font-semibold underline">{t("Buat proyek", "Create a project")}
+                  <Link to="/projects?new=1&continue=contribution" className="btn-secondary inline-flex items-center">{t("Buat proyek", "Create a project")}
                   </Link>
                 </div>
               ) : (
@@ -213,9 +217,11 @@ export default function ContributionsPage() {
                       <select
                         id="contrib-project"
                         required
-                        value={form.projectUri || projects[0]?.thingUri || ''}
-                        onChange={(e) => setForm({ ...form, projectUri: e.target.value })}
-                        className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                          {...register("projectUri")}
+                          className="form-control w-full"
+                          aria-invalid={Boolean(errors.projectUri)}
+                          aria-describedby={errors.projectUri ? "contrib-project-error" : undefined}
                       >
                         {projects.map((p) => (
                           <option key={p.uri} value={p.thingUri}>
@@ -223,6 +229,7 @@ export default function ContributionsPage() {
                           </option>
                         ))}
                       </select>
+                        <FieldMessage id="contrib-project-error" message={errors.projectUri?.message} />
                     </div>
 
                     <div>
@@ -230,14 +237,11 @@ export default function ContributionsPage() {
                       </label>
                       <select
                         id="contrib-category"
-                        value={form.category}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            category: e.target.value as ContributionInput['category'],
-                          })
-                        }
-                        className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                          {...register("category")}
+                          className="form-control w-full"
+                          aria-invalid={Boolean(errors.category)}
+                          aria-describedby={errors.category ? "contrib-category-error" : undefined}
                       >
                         {CONTRIBUTION_CATEGORIES.map((cat) => (
                           <option key={cat} value={cat}>
@@ -245,6 +249,7 @@ export default function ContributionsPage() {
                           </option>
                         ))}
                       </select>
+                        <FieldMessage id="contrib-category-error" message={errors.category?.message} />
                     </div>
                   </div>
 
@@ -255,11 +260,14 @@ export default function ContributionsPage() {
                       id="contrib-title"
                       type="text"
                       required
-                      value={form.title}
-                      onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      placeholder={t("Contoh: Merancang alur pendaftaran dan pendataan kehadiran lokakarya", "Example: Designed the workshop registration and attendance flow")}
-                      className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      placeholder={t("Contoh: Merancang alur pendaftaran", "Example: Designed the sign-up flow")}
+
+                        {...register("title")}
+                        className="form-control w-full"
+                        aria-invalid={Boolean(errors.title)}
+                        aria-describedby={errors.title ? "contrib-title-error" : undefined}
                     />
+                      <FieldMessage id="contrib-title-error" message={errors.title?.message} />
                   </div>
 
                   <div>
@@ -269,11 +277,14 @@ export default function ContributionsPage() {
                       id="contrib-desc"
                       rows={3}
                       required
-                      value={form.description}
-                      onChange={(e) => setForm({ ...form, description: e.target.value })}
                       placeholder={t("Jelaskan pekerjaan dan tanggung jawab yang Anda tangani.", "Describe the work you handled and your responsibilities.")}
-                      className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                        {...register("description")}
+                        className="form-control w-full"
+                        aria-invalid={Boolean(errors.description)}
+                        aria-describedby={errors.description ? "contrib-desc-error" : undefined}
                     />
+                      <FieldMessage id="contrib-desc-error" message={errors.description?.message} />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -284,10 +295,13 @@ export default function ContributionsPage() {
                         id="contrib-start"
                         type="date"
                         required
-                        value={form.startedAt}
-                        onChange={(e) => setForm({ ...form, startedAt: e.target.value })}
-                        className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                          {...register("startedAt")}
+                          className="form-control w-full"
+                          aria-invalid={Boolean(errors.startedAt)}
+                          aria-describedby={errors.startedAt ? "contrib-start-error" : undefined}
                       />
+                        <FieldMessage id="contrib-start-error" message={errors.startedAt?.message} />
                     </div>
 
                     <div>
@@ -296,10 +310,13 @@ export default function ContributionsPage() {
                       <input
                         id="contrib-end"
                         type="date"
-                        value={form.endedAt ?? ''}
-                        onChange={(e) => setForm({ ...form, endedAt: e.target.value || undefined })}
-                        className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                          {...register("endedAt")}
+                          className="form-control w-full"
+                          aria-invalid={Boolean(errors.endedAt)}
+                          aria-describedby={errors.endedAt ? "contrib-end-error" : undefined}
                       />
+                        <FieldMessage id="contrib-end-error" message={errors.endedAt?.message} />
                     </div>
                   </div>
 
@@ -309,11 +326,14 @@ export default function ContributionsPage() {
                     <input
                       id="contrib-output"
                       type="text"
-                      value={form.outputSummary ?? ''}
-                      onChange={(e) => setForm({ ...form, outputSummary: e.target.value })}
                       placeholder={t("Contoh: Formulir pendaftaran, daftar peserta, laporan evaluasi", "Example: Registration form, participant list, evaluation report")}
-                      className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+
+                        {...register("outputSummary")}
+                        className="form-control w-full"
+                        aria-invalid={Boolean(errors.outputSummary)}
+                        aria-describedby={errors.outputSummary ? "contrib-output-error" : undefined}
                     />
+                      <FieldMessage id="contrib-output-error" message={errors.outputSummary?.message} />
                   </div>
 
                   <div className="flex items-center justify-end gap-3 pt-2">
@@ -321,7 +341,7 @@ export default function ContributionsPage() {
                     </button>
                     <button
                       type="submit"
-                      disabled={saving}
+                      disabled={saving || loadingProjects || projects.length === 0}
                       className="btn-primary text-sm inline-flex items-center gap-2 disabled:opacity-60"
                     >
                       {saving && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -341,7 +361,7 @@ export default function ContributionsPage() {
                 <input
                   type="search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(0) }}
                   placeholder={t("Cari judul, deskripsi, atau proyek…", "Search by title, description, or project…")}
                   className="w-full text-sm border border-border rounded-xl pl-10 pr-4 py-2 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
@@ -349,7 +369,7 @@ export default function ContributionsPage() {
               <select
                 aria-label={t("Filter kategori", "Filter by category")}
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={(e) => { setCategoryFilter(e.target.value); setPage(0) }}
                 className="text-sm border border-border rounded-xl px-3.5 py-2 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <option value="all">{t("Semua kategori", "All categories")}</option>
@@ -364,9 +384,7 @@ export default function ContributionsPage() {
 
           {/* List */}
           {loading ? (
-            <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat kontribusi dari Solid Pod…", "Loading contributions from Solid Pod…")}
-            </div>
+            <LoadingPanel label={t("Memuat kontribusi dari Solid Pod…", "Loading contributions from Solid Pod…")} />
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={<FileText className="w-12 h-12 text-border" />}
@@ -394,7 +412,7 @@ export default function ContributionsPage() {
             />
           ) : (
             <div className="record-list">
-              {filtered.map((c) => {
+              {visibleRecords.map((c) => {
                 const project = projectMap.get(c.projectUri)
                 return (
                   <Link
@@ -420,6 +438,7 @@ export default function ContributionsPage() {
                   </Link>
                 )
               })}
+              <RecordPagination page={currentPage} total={filtered.length} onChange={setPage} />
             </div>
           )}
         </div>

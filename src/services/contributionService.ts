@@ -192,7 +192,8 @@ export async function getContribution(
 
 export async function listContributions(
   session: Session,
-  podUrl: string
+  podUrl: string,
+  onUnreadable?: (url: string) => void
 ): Promise<Contribution[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'contributions')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
@@ -203,6 +204,12 @@ export async function listContributions(
   const results = await Promise.allSettled(
     resourceUrls.map((url) => getContribution(url, session.fetch))
   )
+
+  if (onUnreadable) {
+    results.forEach((result, index) => {
+      if (result.status === 'rejected' || !result.value) onUnreadable(resourceUrls[index])
+    })
+  }
 
   const items: Contribution[] = []
   for (const res of results) {

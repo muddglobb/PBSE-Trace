@@ -1,7 +1,7 @@
 import { categoryLabel } from '@/lib/categoryLabels'
 import { translateMessage, type UiMessage } from '@/lib/uiMessages'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -67,6 +67,7 @@ export default function ContributionDetailPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const uri = searchParams.get('uri') || ''
+  const addEvidence = searchParams.get('add') === 'evidence'
   const { session, podUrl, isLoggedIn, podReady } = useSolidAuth()
 
   const [contribution, setContribution] = useState<Contribution | null>(null)
@@ -81,7 +82,9 @@ export default function ContributionDetailPage() {
   const [showJsonLd, setShowJsonLd] = useState(false)
 
   // Evidence form state
-  const [evidenceMode, setEvidenceMode] = useState<'none' | 'link' | 'file'>('none')
+  const [evidenceMode, setEvidenceMode] = useState<'none' | 'link' | 'file'>(addEvidence ? 'link' : 'none')
+  const evidenceHeading = useRef<HTMLHeadingElement | null>(null)
+  const handledEvidenceJump = useRef<string | null>(null)
   const [evName, setEvName] = useState('')
   const [evUrl, setEvUrl] = useState('')
   const [evDesc, setEvDesc] = useState('')
@@ -96,6 +99,13 @@ export default function ContributionDetailPage() {
   const [attestationUriInput, setAttestationUriInput] = useState('')
   const [linkingAtt, setLinkingAtt] = useState(false)
   const [updatingAcl, setUpdatingAcl] = useState(false)
+
+  useEffect(() => {
+    if (!addEvidence || loading || !contribution || handledEvidenceJump.current === uri) return
+    handledEvidenceJump.current = uri
+    setEvidenceMode('link')
+    evidenceHeading.current?.focus()
+  }, [addEvidence, contribution, loading, uri])
 
   const loadAll = useCallback(async () => {
     if (!uri || !isLoggedIn || !podReady) {
@@ -369,7 +379,7 @@ export default function ContributionDetailPage() {
         <div className="space-y-5">
           {error && <ErrorBanner message={error} onRetry={() => void loadAll()} />}
           {actionMessage && (
-            <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
+            <div className="rounded-xl bg-success-surface border border-teal/30 px-4 py-3 text-sm text-success-ink">
               {translateMessage(actionMessage, language)}
             </div>
           )}
@@ -418,7 +428,7 @@ export default function ContributionDetailPage() {
               <section className="card p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-bold text-lg text-ink">{t("Bukti pendukung (", "Supporting evidence (")}{evidences.length})
+                    <h2 ref={evidenceHeading} tabIndex={-1} className="font-bold text-lg text-ink">{t("Bukti pendukung (", "Supporting evidence (")}{evidences.length})
                     </h2>
                     <p className="text-xs text-muted">{t('Tambahkan tautan atau unggah berkas yang menunjukkan hasil pekerjaan Anda.', 'Add a link or upload a file that shows the work you completed.')}</p>
                   </div>
@@ -426,6 +436,7 @@ export default function ContributionDetailPage() {
                     <button
                       type="button"
                       onClick={() => setEvidenceMode(evidenceMode === 'link' ? 'none' : 'link')}
+                      aria-pressed={evidenceMode === 'link'}
                       className="btn-secondary text-xs py-2 px-3 inline-flex items-center gap-1.5"
                     >
                       <Link2 className="w-3.5 h-3.5" />{t("Tambah tautan", "Add link")}
@@ -433,7 +444,8 @@ export default function ContributionDetailPage() {
                     <button
                       type="button"
                       onClick={() => setEvidenceMode(evidenceMode === 'file' ? 'none' : 'file')}
-                      className="btn-primary text-xs py-2 px-3 inline-flex items-center gap-1.5"
+                      aria-pressed={evidenceMode === 'file'}
+                      className="btn-secondary text-xs py-2 px-3 inline-flex items-center gap-1.5"
                     >
                       <FileUp className="w-3.5 h-3.5" />{t("Unggah berkas", "Upload file")}
                     </button>
@@ -447,7 +459,9 @@ export default function ContributionDetailPage() {
                   >
                     <h3 className="font-semibold text-sm text-ink">{t("Tambahkan tautan bukti", "Attach an evidence link")}
                     </h3>
+                    <label className="block text-sm font-medium" htmlFor="evidence-title">{t('Judul bukti', 'Evidence title')}</label>
                     <input
+                      id="evidence-title"
                       type="text"
                       required
                       value={evName}
@@ -455,7 +469,9 @@ export default function ContributionDetailPage() {
                       placeholder={t("Judul bukti, misalnya Pull Request #42", "Evidence title, e.g. Registration form pull request")}
                       className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-surface"
                     />
+                    <label className="block text-sm font-medium" htmlFor="evidence-url">{t('Tautan bukti', 'Evidence link')}</label>
                     <input
+                      id="evidence-url"
                       type="url"
                       required
                       value={evUrl}
@@ -463,7 +479,9 @@ export default function ContributionDetailPage() {
                       placeholder="https://github.com/..."
                       className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-surface"
                     />
+                    <label className="block text-sm font-medium" htmlFor="evidence-link-description">{t('Keterangan bukti', 'Evidence description')}</label>
                     <input
+                      id="evidence-link-description"
                       type="text"
                       required
                       value={evDesc}
@@ -496,13 +514,17 @@ export default function ContributionDetailPage() {
                   >
                     <h3 className="font-semibold text-sm text-ink">{t("Unggah berkas bukti (maks. 10 MB)", "Upload an evidence file (up to 10 MB)")}
                     </h3>
+                    <label className="block text-sm font-medium" htmlFor="evidence-file">{t('Pilih berkas', 'Choose a file')}</label>
                     <input
+                      id="evidence-file"
                       type="file"
                       required
                       onChange={(e) => setEvFile(e.target.files?.[0] ?? null)}
-                      className="w-full text-xs text-ink-soft file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-lavender file:text-primary file:font-semibold"
+                      className="w-full text-xs text-ink-soft file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-accent file:text-primary file:font-semibold"
                     />
+                    <label className="block text-sm font-medium" htmlFor="evidence-file-description">{t('Keterangan berkas', 'File description')}</label>
                     <input
+                      id="evidence-file-description"
                       type="text"
                       required
                       value={evDesc}
@@ -587,7 +609,7 @@ export default function ContributionDetailPage() {
                             <p className="text-sm text-ink-soft italic">&ldquo;{att.comment}&rdquo;</p>
                           )}
                           {editedAfter && (
-                            <p className="inline-flex items-center gap-1.5 text-xs text-[#70451E] bg-[#FCEAD9] px-2.5 py-1 rounded-lg">
+                            <p className="inline-flex items-center gap-1.5 text-xs text-warning-ink bg-warning-surface px-2.5 py-1 rounded-lg">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{t("Kontribusi diperbarui setelah konfirmasi ini diberikan.", "This contribution changed after the review was submitted.")}
                             </p>
                           )}
@@ -615,15 +637,17 @@ export default function ContributionDetailPage() {
                           key={m.webId}
                           type="button"
                           onClick={() => setCollabWebId(m.webId)}
-                          className="text-[11px] font-semibold bg-lavender/70 text-primary hover:bg-lavender px-2.5 py-1 rounded"
+                          className="text-[11px] font-semibold bg-accent/70 text-primary hover:bg-accent px-2.5 py-1 rounded"
                         >
                           {m.role} ({m.webId.replace(/^https?:\/\//, '').slice(0, 24)}…)
                         </button>
                       ))}
                     </div>
                   )}
+                  <label className="block text-sm font-medium" htmlFor="reviewer-webid">{t('WebID rekan', 'Teammate’s WebID')}</label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
+                      id="reviewer-webid"
                       type="url"
                       required
                       value={collabWebId}
@@ -641,7 +665,7 @@ export default function ContributionDetailPage() {
                   </div>
 
                   {generatedReviewLink && (
-                    <div className="rounded-lg bg-lavender/60 p-3 space-y-2">
+                    <div className="rounded-lg bg-accent/60 p-3 space-y-2">
                       <p className="text-xs font-semibold text-primary">{t("Kirim tautan ini kepada peninjau.", "Send this link to the reviewer.")}
                       </p>
                       <div className="flex items-center gap-2">
@@ -651,9 +675,13 @@ export default function ContributionDetailPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(generatedReviewLink)
-                            setCopiedLink(true)
-                            setTimeout(() => setCopiedLink(false), 2000)
+                            try {
+                              await navigator.clipboard.writeText(generatedReviewLink)
+                              setCopiedLink(true)
+                              setTimeout(() => setCopiedLink(false), 2000)
+                            } catch {
+                              setError('Papan klip tidak tersedia. Salin tautan yang ditampilkan secara manual.')
+                            }
                           }}
                           className="btn-secondary text-xs py-1.5 px-2.5 inline-flex items-center gap-1 shrink-0"
                         >
@@ -670,12 +698,14 @@ export default function ContributionDetailPage() {
                   onSubmit={handleLinkAttestation}
                   className="rounded-xl border border-border p-4 space-y-3"
                 >
-                  <h3 className="font-semibold text-sm text-ink">{t("2. Tautkan konfirmasi rekan (", "2. Link the peer review (")}<code className="text-xs">schema:review</code>)
+                  <h3 className="font-semibold text-sm text-ink">{t('2. Tautkan tanggapan rekan', '2. Link your teammate’s response')}
                   </h3>
                   <p className="text-xs text-muted">{t("Tempel URI konfirmasi yang diberikan rekan setelah meninjau kontribusi Anda.", "Paste the review URI your teammate shares after submitting their review.")}
                   </p>
+                  <label className="block text-sm font-medium" htmlFor="review-response">{t('Tautan tanggapan', 'Response link')}</label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
+                      id="review-response"
                       type="url"
                       required
                       value={attestationUriInput}
@@ -729,7 +759,7 @@ export default function ContributionDetailPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-ink">{t("Akses publik", "Public access")}</span>
                     <span className="text-xs text-muted">
-                      {accessSummary?.isPublicRead ? t('Terbuka', 'Enabled') : t('Tertutup', 'Disabled')}
+                      {accessSummary?.isPublicRead ? t('Terbuka', 'Enabled') : accessSummary?.isComplete ? t('Tertutup', 'Disabled') : t('Belum dapat diperiksa', 'Could not verify')}
                     </span>
                   </div>
                   <button
@@ -776,7 +806,7 @@ export default function ContributionDetailPage() {
                   <button
                     type="button"
                     onClick={() => void handleDeleteContribution()}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-[#FDECEA] hover:bg-danger-ink hover:text-white py-2 px-3 rounded-lg transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-danger-ink border border-coral/30 bg-danger-surface hover:bg-danger-action hover:text-white py-2 px-3 rounded-lg transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />{t("Hapus kontribusi", "Delete contribution")}
                   </button>

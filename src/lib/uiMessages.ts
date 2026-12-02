@@ -1,5 +1,6 @@
 // Messages emitted by validation, Solid services, and workspace actions.
 const messages: Record<string, readonly [english: string, indonesian?: string]> = {
+  'Papan klip tidak tersedia. Salin tautan yang ditampilkan secara manual.': ['Clipboard unavailable. Copy the displayed link manually.'],
   "Kontribusi tidak ditemukan.": ["Contribution unavailable."],
   "Kontribusi": ["Contributions"],
   "Proyek": ["Projects"],
@@ -66,6 +67,7 @@ const messages: Record<string, readonly [english: string, indonesian?: string]> 
   "Gagal memuat inbox permintaan & tugas dari Solid Pod.": ["Couldn’t load requests and tasks.","Permintaan dan tugas gagal dimuat."],
   "Gagal memindai izin akses (ACL) pada Solid Pod.": ["Couldn’t check your Solid Pod permissions.","Izin akses Solid Pod gagal diperiksa."],
   "Gagal mencabut akses publik.": ["Couldn’t revoke public access."],
+  "Perubahan akses baca belum dapat dikonfirmasi oleh Solid Pod.": ["The Solid Pod could not confirm the change to read access."],
   "Gagal mengunduh file bukti dari Solid Pod.": ["Couldn’t download the evidence file from Solid Pod.","Berkas bukti gagal diunduh dari Solid Pod."],
   "Gagal memuat daftar tugas proyek dari Solid Pod.": ["Couldn’t load project tasks."],
   "Tugas berhasil disimpan sebagai schema:Action dan dibagikan ke rekan proyek.": ["Task saved and shared with project members.","Tugas tersimpan dan dibagikan kepada anggota proyek."],

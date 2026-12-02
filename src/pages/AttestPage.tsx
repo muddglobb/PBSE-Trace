@@ -184,7 +184,7 @@ export default function AttestPage() {
                 type="url"
                 value={uriInput}
                 onChange={(e) => setUriInput(e.target.value)}
-                placeholder="https://teman.solidcommunity.net/trace/contributions/....ttl"
+                placeholder={t('Tempel tautan kontribusi', 'Paste contribution link')}
                 className="flex-1 text-xs font-mono border border-border rounded-xl px-3.5 py-2.5 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <button
@@ -205,8 +205,8 @@ export default function AttestPage() {
 
           {/* Created Attestation Success Panel */}
           {createdAttestation && (
-            <div className="card p-6 border-teal/40 bg-[#DDF5EF]/40 space-y-3">
-              <div className="flex items-center gap-2 text-[#145E55]">
+            <div className="card p-6 border-teal/40 bg-success-surface/40 space-y-3">
+              <div className="flex items-center gap-2 text-success-ink">
                 <CheckCircle2 className="w-5 h-5" />
                 <h2 className="font-bold text-base">{t("Konfirmasi tersimpan di Solid Pod Anda.", "Review saved to your Solid Pod.")}
                 </h2>
@@ -220,9 +220,13 @@ export default function AttestPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(createdAttestation.thingUri)
-                    setCopiedUri(true)
-                    setTimeout(() => setCopiedUri(false), 2000)
+                    try {
+                      await navigator.clipboard.writeText(createdAttestation.thingUri)
+                      setCopiedUri(true)
+                      setTimeout(() => setCopiedUri(false), 2000)
+                    } catch {
+                      setError('Papan klip tidak tersedia. Salin tautan yang ditampilkan secara manual.')
+                    }
                   }}
                   className="btn-primary text-xs py-2 px-3 inline-flex items-center gap-1.5 shrink-0"
                 >
@@ -319,7 +323,7 @@ export default function AttestPage() {
                       key={opt.value}
                       className={`block rounded-xl border p-3 cursor-pointer transition-colors ${
                         response === opt.value
-                          ? 'border-primary bg-lavender/40'
+                          ? 'border-primary bg-accent/40'
                           : 'border-border hover:bg-surface-subtle'
                       }`}
                     >

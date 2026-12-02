@@ -21,22 +21,22 @@ const reviewStatuses = {
   none: {
     icon: Circle,
     label: ['Dilaporkan sendiri', 'Self-reported'],
-    color: 'bg-[#F0EFF5] text-[#505267]',
+    color: 'bg-surface-subtle text-muted',
   },
   confirmed: {
     icon: CheckCircle2,
     label: ['Dikonfirmasi rekan', 'Confirmed by a teammate'],
-    color: 'bg-[#DDF5EF] text-[#145E55]',
+    color: 'bg-success-surface text-success-ink',
   },
   'partially-confirmed': {
     icon: AlertCircle,
     label: ['Dikonfirmasi sebagian', 'Partially confirmed'],
-    color: 'bg-[#FCEAD9] text-[#70451E]',
+    color: 'bg-warning-surface text-warning-ink',
   },
   disputed: {
     icon: MessageSquareWarning,
     label: ['Perlu klarifikasi', 'Needs clarification'],
-    color: 'bg-[#EEE8F2] text-[#573B5D]',
+    color: 'bg-warning-surface text-warning-ink',
   },
 } as const
 
@@ -83,7 +83,7 @@ export function EvidenceCountBadge({
     <span
       className={cn(
         statusClass,
-        count > 0 ? 'bg-[#E1EDFF] text-[#214D71]' : 'bg-[#F0EFF5] text-[#505267]',
+        count > 0 ? 'bg-info-surface text-info-ink' : 'bg-surface-subtle text-muted',
         className
       )}
     >
@@ -108,22 +108,22 @@ export function VisibilityBadge({
     private: {
       label: t('Privat · hanya Anda', 'Private · only you'),
       icon: Lock,
-      style: 'bg-[#F0EFF5] text-[#505267]',
+      style: 'bg-surface-subtle text-muted',
     },
     collaborator: {
       label: t('Rekan terpilih', 'Selected collaborators'),
       icon: Users,
-      style: 'bg-[#FFF1C7] text-[#694A08]',
+      style: 'bg-warning-surface text-warning-ink',
     },
     shared: {
       label: t('Dibagikan lewat tautan', 'Shared by link'),
       icon: Eye,
-      style: 'bg-[#E1EDFF] text-[#214D71]',
+      style: 'bg-info-surface text-info-ink',
     },
     public: {
       label: t('Akses baca publik', 'Public read access'),
       icon: Globe,
-      style: 'bg-[#DDF5EF] text-[#145E55]',
+      style: 'bg-success-surface text-success-ink',
     },
   }
 
@@ -147,7 +147,7 @@ export function VisibilityBadge({
 export function PendingBadge({ label }: { label?: string }) {
   const { t } = useLanguage()
   return (
-    <span className={cn(statusClass, 'bg-[#FFF1C7] text-[#694A08]')}>
+    <span className={cn(statusClass, 'bg-warning-surface text-warning-ink')}>
       <Clock className="size-3.5 shrink-0" aria-hidden="true" />
       {label ?? t('Menunggu konfirmasi', 'Awaiting review')}
     </span>

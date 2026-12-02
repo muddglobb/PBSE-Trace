@@ -44,7 +44,7 @@ export function EvidenceCard({
     <div className="rounded-xl border border-border bg-surface p-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-sky text-teal flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-info-surface text-teal flex items-center justify-center shrink-0">
             {evidence.kind === 'file' ? (
               <FileText className="w-5 h-5" />
             ) : (
@@ -63,7 +63,7 @@ export function EvidenceCard({
           </div>
         </div>
 
-        <VisibilityBadge visibility={evidence.visibility} className="shrink-0" />
+        {!readOnly && <VisibilityBadge visibility={evidence.visibility} className="shrink-0" />}
       </div>
 
       {evidence.description && (

@@ -8,6 +8,7 @@ import {
   EvidenceCountBadge,
 } from '@/components/ui/StatusBadge'
 import { LanguageSelect } from '@/components/ui/LanguageSelect'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { EvidenceCard } from '@/components/ui/EvidenceCard'
 import { JsonLdPreviewModal } from '@/components/ui/JsonLdPreviewModal'
 import {
@@ -35,6 +36,8 @@ export default function PublicPortfolioPage() {
   const [showJsonLd, setShowJsonLd] = useState(false)
 
   useEffect(() => {
+    setData(null)
+    setShowJsonLd(false)
     if (!uri) {
       setError('Parameter ?uri= tidak ditemukan pada tautan portofolio.')
       setLoading(false)
@@ -65,6 +68,19 @@ export default function PublicPortfolioPage() {
     }
   }, [uri])
 
+  useEffect(() => {
+    if (!data || loading || error) return
+    const title = document.title
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    const description = meta?.content
+    document.title = `${data.portfolio.title} · TRACE`
+    if (meta && data.portfolio.description) meta.content = data.portfolio.description
+    return () => {
+      document.title = title
+      if (meta && description !== undefined) meta.content = description
+    }
+  }, [data, error, language, loading])
+
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-surface border-b border-border px-6 py-4">
@@ -74,6 +90,7 @@ export default function PublicPortfolioPage() {
           </Link>
           <div className="trace-public-actions flex flex-wrap items-center gap-x-4 gap-y-1">
             <LanguageSelect />
+            <ThemeToggle />
             {data && (
               <button
                 type="button"
@@ -106,7 +123,7 @@ export default function PublicPortfolioPage() {
         ) : (
           <div className="space-y-8">
             <section className="record-sheet space-y-3">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold bg-lavender text-primary px-3 py-1 rounded">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold bg-accent text-primary px-3 py-1 rounded">
                 <ShieldCheck className="w-3.5 h-3.5" />{t("Portofolio baca-saja dari Solid Pod", "Read-only portfolio from Solid Pod")}
               </div>
               <h1 className="trace-title">

@@ -54,12 +54,12 @@ function JsonLdDialog({ onClose, title, resourceUri, jsonLd }: Omit<JsonLdPrevie
         event.preventDefault()
         onClose()
       }}
-      className="w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-border bg-surface text-ink shadow-xl backdrop:bg-ink/40"
+      className="trace-native-dialog w-[calc(100%-2rem)] max-w-3xl rounded-lg border border-border bg-surface text-ink"
     >
       <div className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
         <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-lavender text-primary sm:flex">
+            <div className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary sm:flex">
               <Code2 className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">

@@ -51,10 +51,12 @@ export default function PortfolioPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [selectedUris, setSelectedUris] = useState<string[]>([])
-  const [includeEvidence, setIncludeEvidence] = useState(true)
+  const [includeEvidence, setIncludeEvidence] = useState(false)
   const [publishing, setPublishing] = useState(false)
 
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [manualShare, setManualShare] = useState<string | null>(null)
+  const [publishWarnings, setPublishWarnings] = useState<string[]>([])
   const [inspectPortfolio, setInspectPortfolio] = useState<Portfolio | null>(null)
 
   const projectMap = new Map(projects.map((p) => [p.thingUri, p]))
@@ -75,6 +77,8 @@ export default function PortfolioPage() {
   }
 
   const selectedContributions = contributions.filter((c) => selectedUris.includes(c.thingUri))
+  const projectCount = new Set(selectedContributions.map((item) => item.projectUri).filter(Boolean)).size
+  const evidenceCount = new Set(selectedContributions.flatMap((item) => item.evidenceUris)).size
 
   const handlePublish = async (e: FormEvent) => {
     e.preventDefault()
@@ -86,8 +90,9 @@ export default function PortfolioPage() {
     setPublishing(true)
     setError(null)
     setSuccessMsg(null)
+    setPublishWarnings([])
     try {
-      const { portfolio } = await createAndPublishPortfolio(
+      const { portfolio, aclWarnings } = await createAndPublishPortfolio(
         session,
         podUrl,
         {
@@ -102,9 +107,11 @@ export default function PortfolioPage() {
       setTitle('')
       setDescription('')
       setSelectedUris([])
-      setSuccessMsg(
-        'Portofolio berhasil disimpan sebagai schema:Collection dan dibuka akses baca publiknya hanya untuk item terpilih.'
-      )
+      setIncludeEvidence(false)
+      setPublishWarnings(aclWarnings)
+      if (aclWarnings.length === 0) {
+        setSuccessMsg(['Portofolio terbit. Tautannya siap dibagikan.', 'Portfolio published. The link is ready to share.'])
+      }
     } catch (err) {
       setError(describeSolidError(err, 'Gagal mempublikasikan portofolio di Solid Pod.'))
     } finally {
@@ -116,9 +123,16 @@ export default function PortfolioPage() {
     `${window.location.origin}/view?uri=${encodeURIComponent(uri)}`
 
   const handleCopyShare = async (pf: Portfolio) => {
-    await navigator.clipboard.writeText(shareUrlFor(pf.uri))
-    setCopiedId(pf.id)
-    setTimeout(() => setCopiedId(null), 2000)
+    const url = shareUrlFor(pf.uri)
+    setManualShare(null)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedId(pf.id)
+      setTimeout(() => setCopiedId((current) => current === pf.id ? null : current), 2000)
+    } catch {
+      setCopiedId(null)
+      setManualShare(url)
+    }
   }
 
   const handleToggleAccess = async (pf: Portfolio) => {
@@ -163,8 +177,15 @@ export default function PortfolioPage() {
         <div className="space-y-8">
           {error && <ErrorBanner message={error} />}
           {successMsg && (
-            <div className="rounded-xl bg-[#DDF5EF] border border-teal/30 px-4 py-3 text-sm text-[#145E55]">
+            <div className="notice notice-success" role="status">
               {translateMessage(successMsg, language)}
+            </div>
+          )}
+          {publishWarnings.length > 0 && (
+            <div className="notice notice-warning" role="status">
+              <p className="font-semibold">{t('Portofolio terbit, tetapi sebagian izin belum terbuka.', 'Portfolio published with incomplete access.')}</p>
+              <p>{t('Periksa item berikut sebelum membagikan tautan.', 'Check these items before sharing the link.')}</p>
+              <ul className="mt-2 list-disc ps-5" lang="id">{publishWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
             </div>
           )}
           {loadingContribs ? (
@@ -196,7 +217,7 @@ export default function PortfolioPage() {
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder={t("Contoh: Portofolio magang rekayasa perangkat lunak", "Example: Software engineering internship portfolio")}
+                    placeholder={t("Contoh: Portofolio magang", "Example: Internship portfolio")}
                     className="w-full text-sm border border-border rounded-xl px-3.5 py-2.5 bg-surface"
                   />
                 </div>
@@ -227,7 +248,7 @@ export default function PortfolioPage() {
                           key={c.uri}
                           className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                             checked
-                              ? 'border-primary bg-lavender/40'
+                              ? 'border-primary bg-accent/40'
                               : 'border-border hover:bg-surface-subtle'
                           }`}
                         >
@@ -240,7 +261,7 @@ export default function PortfolioPage() {
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-ink">{c.title}</p>
                             <p className="text-xs text-muted">
-                              {proj?.title || 'Proyek'} • {formatDateRange(c.startedAt, c.endedAt, locale)}
+                              {proj?.title || t('Proyek', 'Project')} • {formatDateRange(c.startedAt, c.endedAt, locale)}
                             </p>
                           </div>
                         </label>
@@ -249,16 +270,24 @@ export default function PortfolioPage() {
                   </div>
                 </div>
 
-                <label className="flex items-start gap-2 text-xs text-ink-soft cursor-pointer">
+                <div className="notice space-y-2">
+                  <h3 className="font-semibold">{t('Cakupan akses publik', 'Public access scope')}</h3>
+                  <p>{t(
+                    `Tautan membuka portofolio dan ${selectedContributions.length} kontribusi terpilih. TRACE juga mencoba membuka konteks ${projectCount} proyek terkait.`,
+                    `The link opens the portfolio and ${selectedContributions.length} selected contributions. TRACE also attempts to share context for ${projectCount} related projects.`,
+                  )}</p>
+                  <label className="flex min-h-11 items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={includeEvidence}
                     onChange={(e) => setIncludeEvidence(e.target.checked)}
                     className="mt-0.5 rounded border-border text-primary"
                   />
-                  <span>{t('Izinkan siapa pun membaca bukti pada kontribusi yang dipilih.', 'Let anyone read the evidence attached to selected contributions.')}
+                  <span>{t(`Sertakan ${evidenceCount} bukti terlampir dalam akses publik.`, `Include ${evidenceCount} attached evidence items in public access.`)}
                   </span>
-                </label>
+                  </label>
+                  {!includeEvidence && <p className="text-muted">{t('Bukti yang sudah publik tetap dapat dibaca.', 'Evidence that is already public remains readable.')}</p>}
+                </div>
 
                 <button
                   type="submit"
@@ -325,6 +354,16 @@ export default function PortfolioPage() {
           <section className="space-y-3">
             <h2 className="font-bold text-lg text-ink">{t("Portofolio tersimpan (", "Saved portfolios (")}{portfolios.length})
             </h2>
+            {copiedId && <p className="sr-only" role="status">{t('Tautan disalin.', 'Link copied.')}</p>}
+            {manualShare && (
+              <div className="notice space-y-2">
+                <p role="status">{t('Papan klip tidak tersedia. Salin tautan berikut secara manual.', 'Clipboard unavailable. Copy this link manually.')}</p>
+                <label className="block">
+                  <span className="sr-only">{t('Tautan portofolio', 'Portfolio link')}</span>
+                  <input className="form-control w-full" readOnly value={manualShare} onFocus={(event) => event.currentTarget.select()} />
+                </label>
+              </div>
+            )}
 
             {loadingPortfolios ? (
               <p className="text-sm text-muted">{t("Memuat daftar portofolio…", "Loading portfolios…")}</p>

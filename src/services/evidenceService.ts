@@ -208,7 +208,8 @@ export async function listEvidencesByUris(
 
 export async function listAllPodEvidences(
   session: Session,
-  podUrl: string
+  podUrl: string,
+  onUnreadable?: (url: string) => void
 ): Promise<Evidence[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'evidence')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
@@ -219,6 +220,12 @@ export async function listAllPodEvidences(
   const results = await Promise.allSettled(
     resourceUrls.map((url) => getEvidence(url, session.fetch))
   )
+  if (onUnreadable) {
+    results.forEach((result, index) => {
+      if (result.status === 'rejected' || !result.value) onUnreadable(resourceUrls[index])
+    })
+  }
+
   return results
     .filter((r): r is PromiseFulfilledResult<Evidence | null> => r.status === 'fulfilled')
     .map((r) => r.value)

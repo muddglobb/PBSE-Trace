@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /dashboard
+Disallow: /projects
+Disallow: /contributions
+Disallow: /attest
+Disallow: /requests
+Disallow: /portfolio
+Disallow: /settings

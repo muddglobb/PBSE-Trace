@@ -1,34 +1,41 @@
 import type { Config } from 'tailwindcss'
 
+const token = (name: string) =>
+  `color-mix(in srgb, var(--color-${name}) calc(100% * <alpha-value>), transparent)`
+
 const config: Config = {
-  content: [
-    './index.html',
-    './src/**/*.{js,ts,jsx,tsx}',
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
-        primary: {
-          DEFAULT: '#5147D9',
-          hover: '#3F36B8',
-        },
-        teal: '#087F78',
-        coral: '#D96C5F',
-        'danger-ink': 'var(--color-danger-ink)',
-        sun: '#F4C95D',
-        lavender: '#EAE7FF',
-        sky: '#DFF3FF',
-        ink: '#23243A',
-        'ink-soft': '#41445B',
-        muted: '#62677B',
-        surface: '#FFFFFF',
-        background: '#F7F8FC',
-        border: '#E4E6EF',
-        'surface-subtle': '#F0F1F8',
+        primary: { DEFAULT: token('primary'), hover: token('primary-hover') },
+        action: { DEFAULT: token('action'), hover: token('action-hover') },
+        accent: token('accent'),
+        teal: token('success-ink'),
+        coral: token('danger-ink'),
+        sun: token('warning-ink'),
+        'info-surface': token('info-surface'),
+        'info-ink': token('info-ink'),
+        'success-surface': token('success-surface'),
+        'success-ink': token('success-ink'),
+        'warning-surface': token('warning-surface'),
+        'warning-ink': token('warning-ink'),
+        'danger-surface': token('danger-surface'),
+        'danger-ink': token('danger-ink'),
+        'danger-action': token('danger-action'),
+        ink: token('ink'),
+        'ink-soft': token('ink-soft'),
+        muted: token('muted'),
+        surface: token('surface'),
+        'surface-subtle': token('surface-subtle'),
+        background: token('background'),
+        border: token('border'),
       },
-      fontFamily: {
-        sans: ['var(--font-sans)'],
+      borderRadius: {
+        md: 'var(--radius-control)',
+        lg: 'var(--radius-panel)',
       },
+      fontFamily: { sans: ['var(--font-sans)'] },
     },
   },
   plugins: [],

@@ -1,4 +1,5 @@
 import { useLanguage } from '@/contexts/LanguageContext'
+import * as Tabs from '@radix-ui/react-tabs'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -9,12 +10,12 @@ import {
   ClipboardCheck,
   Clock,
   Inbox,
-  Loader2,
   RefreshCw,
 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { AttestationStatusBadge, EvidenceCountBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, PodConnectPrompt } from '@/components/ui/PodConnectPrompt'
+import { LoadingPanel } from '@/components/ui/LoadingPanel'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
 import { loadInboxSnapshot, type InboxSnapshot } from '@/services/inboxService'
 import { describeSolidError } from '@/lib/solid'
@@ -85,13 +86,16 @@ export default function RequestsPage() {
           {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
           {snapshot && snapshot.warnings.length > 0 && (
-            <div className="rounded-xl bg-[#FFF1C7] border border-[#F4C95D]/60 px-4 py-3 text-xs text-[#694A08] space-y-1">
+            <div className="rounded-xl bg-warning-surface border border-warning-ink/60 px-4 py-3 text-xs text-warning-ink space-y-1">
               {snapshot.warnings.map((w, i) => (
                 <p key={i}>• {w}</p>
               ))}
             </div>
           )}
-          <div className="trace-tabs" role="tablist" aria-label={t("Kategori permintaan", "Request category")}>
+          <Tabs.Root value={activeTab} className="space-y-5" onValueChange={(value) => {
+            if (value === 'tasks' || value === 'reviews' || value === 'history') setActiveTab(value)
+          }}>
+          <Tabs.List className="trace-tabs" aria-label={t("Kategori permintaan", "Request category")}>
             {(
               [
                 {
@@ -117,37 +121,34 @@ export default function RequestsPage() {
               const Icon = tab.icon
               const selected = activeTab === tab.id
               return (
-                <button
+                <Tabs.Trigger
                   key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveTab(tab.id)}
+                  value={tab.id}
                   className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold transition-colors"
                 >
                   <Icon className="w-4 h-4" />
                   <span>{tab.label}</span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full ${
-                      selected ? 'bg-primary text-white' : 'bg-surface-subtle text-muted'
+                      selected ? 'bg-action text-white' : 'bg-surface-subtle text-muted'
                     }`}
                   >
                     {tab.count}
                   </span>
-                </button>
+                </Tabs.Trigger>
               )
             })}
-          </div>
+          </Tabs.List>
 
           {loading && !snapshot ? (
-            <div className="card p-12 text-center text-sm text-muted flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />{t("Memuat tugas dan aktivitas dari Solid Pod…", "Loading tasks and activity from Solid Pods…")}
-            </div>
+            <Tabs.Content value={activeTab}>
+              <LoadingPanel label={t('Memuat tugas dan aktivitas…', 'Loading tasks and activity…')} />
+            </Tabs.Content>
           ) : (
             <>
               {/* Tab 1: Assigned Tasks */}
-              {activeTab === 'tasks' && (
-                <section className={snapshot?.assignedTasks.length ? 'record-list' : undefined}>
+              <Tabs.Content value="tasks" className="min-w-0">
+<section className={snapshot?.assignedTasks.length ? 'record-list' : undefined}>
                   {!snapshot || snapshot.assignedTasks.length === 0 ? (
                     <EmptyState
                       icon={<ClipboardCheck className="w-12 h-12 text-border" />}
@@ -167,12 +168,12 @@ export default function RequestsPage() {
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 {isDone ? (
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#DDF5EF] text-[#145E55]">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-success-surface text-success-ink">
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     {task.status === 'completed' ? t("Selesai", "Complete") : t("Kontribusi tercatat", "Contribution recorded")}
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#FFF1C7] text-[#694A08]">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-warning-surface text-warning-ink">
                                     <Clock className="w-3.5 h-3.5" />
                                     {task.status === 'in-progress' ? t("Sedang dikerjakan", "In progress") : t("Belum dikerjakan", "To do")}
                                   </span>
@@ -210,11 +211,11 @@ export default function RequestsPage() {
                     })
                   )}
                 </section>
-              )}
+              </Tabs.Content>
 
               {/* Tab 2: Teammate Contributions Awaiting Your Confirmation */}
-              {activeTab === 'reviews' && (
-                <section className="space-y-3">
+              <Tabs.Content value="reviews" className="min-w-0">
+<section className="space-y-3">
                   {!snapshot || snapshot.pendingReviews.length === 0 ? (
                     <EmptyState
                       icon={<BadgeCheck className="w-12 h-12 text-border" />}
@@ -233,7 +234,7 @@ export default function RequestsPage() {
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <div className="flex flex-wrap items-center gap-2 mb-1">
-                                <span className="text-xs font-semibold bg-sky text-teal px-2.5 py-0.5 rounded-full">
+                                <span className="text-xs font-semibold bg-info-surface text-teal px-2.5 py-0.5 rounded-full">
                                   {item.authorName}
                                   {item.authorRole ? ` • ${item.authorRole}` : ''}
                                 </span>
@@ -266,11 +267,11 @@ export default function RequestsPage() {
                     })
                   )}
                 </section>
-              )}
+              </Tabs.Content>
 
               {/* Tab 3: Attestation History */}
-              {activeTab === 'history' && (
-                <section className="space-y-6">
+              <Tabs.Content value="history" className="min-w-0">
+<section className="space-y-6">
                   <div className="space-y-3">
                     <h2 className="font-bold text-base text-ink">{t("Konfirmasi yang diterima (", "Reviews received (")}{snapshot?.receivedAttestations.length ?? 0})
                     </h2>
@@ -328,9 +329,10 @@ export default function RequestsPage() {
                     )}
                   </div>
                 </section>
-              )}
+              </Tabs.Content>
             </>
           )}
+          </Tabs.Root>
         </div>
       )}
     </AppShell>
