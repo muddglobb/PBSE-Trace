@@ -97,6 +97,8 @@ export interface Contribution {
   evidenceUris: string[]
   /** Thing URIs (#it) of Attestation resources (schema:review) */
   attestationUris: string[]
+  /** Optional URI of the schema:Action task this contribution fulfilled (schema:isBasedOn) */
+  taskUri?: string
   status: ContributionStatus
   visibility: Visibility
   createdAt: string
@@ -123,6 +125,10 @@ export interface Evidence {
   name: string
   /** MIME type (schema:encodingFormat) */
   mediaType?: string
+  /** Human-readable file size on MediaObject (schema:contentSize) */
+  contentSize?: string
+  /** Hex SHA-256 digest of uploaded binary file (schema:sha256) */
+  sha256?: string
   description: string
   uploadedAt: string
   visibility: Visibility
@@ -164,6 +170,34 @@ export interface Portfolio {
   createdAt: string
   updatedAt: string
   schemaVersion: string
+}
+
+export type TaskStatus = 'pending' | 'in-progress' | 'completed'
+
+export interface ProjectTask {
+  id: string
+  /** Resource URL on assigner's Solid Pod, e.g. https://<pod>/trace/tasks/<id>.ttl */
+  uri: string
+  /** Thing URI (#it) */
+  thingUri: string
+  /** Canonical Project Thing URI (#it) (schema:object) */
+  projectUri: string
+  /** Title of the task (schema:name) */
+  title: string
+  /** Detailed expectations / instructions (schema:description) */
+  description: string
+  /** Assigner Solid WebID (schema:agent) */
+  assignerWebId: string
+  /** Assignee Solid WebID (schema:participant) */
+  assigneeWebId: string
+  /** Current status mapped to schema:ActionStatusType */
+  status: TaskStatus
+  /** Assigned timestamp ISO 8601 (schema:startTime) */
+  assignedAt: string
+  /** Optional due date or completion timestamp ISO 8601 (schema:endTime) */
+  dueAt?: string
+  /** Optional URI of resulting Contribution schema:CreativeWork (schema:result) */
+  resultContributionUri?: string
 }
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'

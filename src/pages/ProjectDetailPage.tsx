@@ -27,6 +27,7 @@ import {
   VisibilityBadge,
 } from '@/components/ui/StatusBadge'
 import { EvidenceCard } from '@/components/ui/EvidenceCard'
+import { ProjectTasksPanel } from '@/components/ui/ProjectTasksPanel'
 import { EmptyState, ErrorBanner, PodConnectPrompt } from '@/components/ui/PodConnectPrompt'
 import { JsonLdPreviewModal } from '@/components/ui/JsonLdPreviewModal'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
@@ -55,7 +56,7 @@ export default function ProjectDetailPage() {
   const [searchParams] = useSearchParams()
   const uri = searchParams.get('uri') || ''
   const { session, podUrl, webId, isLoggedIn, podReady } = useSolidAuth()
-  const { contributions, loading: loadingContribs } = useContributions()
+  const { contributions, loading: loadingContribs, refresh: refreshContribs } = useContributions()
 
   const [project, setProject] = useState<Project | null>(null)
   const [accessSummary, setAccessSummary] = useState<ResourceAccessSummary | null>(null)
@@ -549,6 +550,14 @@ export default function ProjectDetailPage() {
               </div>
             )}
           </section>
+
+          {/* Delegated Project Tasks (D1: schema:Action -> Complete -> Contribution) */}
+          <ProjectTasksPanel
+            project={project}
+            myContributions={projectContributions}
+            teamContributions={teamContributions}
+            onContributionCreated={() => void refreshContribs()}
+          />
 
           {/* My Contributions in this project */}
           <section>

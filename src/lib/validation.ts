@@ -143,6 +143,25 @@ export const portfolioInputSchema = z.object({
 
 export type PortfolioInput = z.infer<typeof portfolioInputSchema>
 
+export const TASK_STATUS_VALUES = ['pending', 'in-progress', 'completed'] as const
+
+export const taskInputSchema = z.object({
+  title: z.string().trim().min(3, 'Judul tugas minimal 3 karakter').max(160),
+  description: z.string().trim().min(5, 'Deskripsi tugas minimal 5 karakter').max(2000),
+  assigneeWebId: z
+    .string()
+    .trim()
+    .url('Pilih anggota penerima tugas yang memiliki WebID valid')
+    .refine((u) => u.startsWith('https://') || u.startsWith('http://'), 'WebID harus menggunakan http/https'),
+  dueAt: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() !== '' ? v.trim() : undefined))
+    .refine((v) => !v || isoDateRegex.test(v), 'Tenggat waktu harus berformat YYYY-MM-DD'),
+})
+
+export type TaskInput = z.infer<typeof taskInputSchema>
+
 export const webIdSchema = z
   .string()
   .trim()

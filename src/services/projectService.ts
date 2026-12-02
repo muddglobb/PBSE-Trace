@@ -282,9 +282,10 @@ export async function listProjects(
 ): Promise<Project[]> {
   const containerUrl = getSubContainerUrl(podUrl, 'projects')
   const containerDataset = await getSolidDataset(containerUrl, { fetch: session.fetch })
-  const resourceUrls = getContainedResourceUrlAll(containerDataset).filter(
-    (u) => u.endsWith('.ttl') && !u.split('/').pop()?.startsWith('feed-')
-  )
+  const resourceUrls = getContainedResourceUrlAll(containerDataset).filter((u) => {
+    const fileName = u.split('/').pop() ?? ''
+    return u.endsWith('.ttl') && !fileName.startsWith('feed-') && !fileName.startsWith('tasks-')
+  })
 
   const results = await Promise.allSettled(
     resourceUrls.map((url) => getProject(url, session.fetch))

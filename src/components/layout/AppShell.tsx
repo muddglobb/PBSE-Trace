@@ -6,10 +6,12 @@ import {
   Cloud,
   CloudOff,
   FolderOpen,
+  Inbox,
   LayoutDashboard,
   Loader2,
   BadgeCheck,
   Plus,
+  SearchCode,
   Settings,
 } from 'lucide-react'
 import { useSolidAuth } from '@/hooks/useSolidAuth'
@@ -25,7 +27,9 @@ const navItems = [
   { to: '/projects', label: 'Proyek', icon: FolderOpen },
   { to: '/contributions', label: 'Kontribusi', icon: ClipboardList },
   { to: '/portfolio', label: 'Portofolio', icon: Briefcase },
+  { to: '/requests', label: 'Permintaan', icon: Inbox },
   { to: '/attest', label: 'Konfirmasi', icon: BadgeCheck },
+  { to: '/inspect', label: 'Inspector Pod', icon: SearchCode },
 ]
 
 export function AppShell({ children }: AppShellProps) {

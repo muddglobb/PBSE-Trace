@@ -5,7 +5,7 @@
  * https://validator.schema.org/ with zero custom vocabulary terms.
  */
 
-import type { Attestation, Contribution, Evidence, Portfolio, Project } from '@/types'
+import type { Attestation, Contribution, Evidence, Portfolio, Project, ProjectTask } from '@/types'
 import { buildTemporalCoverage } from '@/lib/utils'
 
 const SCHEMA_CONTEXT = 'https://schema.org'
@@ -81,6 +81,8 @@ export function evidenceToJsonLd(evidence: Evidence) {
       description: evidence.description,
       ...(evidence.resourceUri ? { contentUrl: evidence.resourceUri } : {}),
       ...(evidence.mediaType ? { encodingFormat: evidence.mediaType } : {}),
+      ...(evidence.contentSize ? { contentSize: evidence.contentSize } : {}),
+      ...(evidence.sha256 ? { sha256: evidence.sha256 } : {}),
       uploadDate: evidence.uploadedAt,
       dateCreated: evidence.uploadedAt,
       isPartOf: evidence.contributionUri,
@@ -171,6 +173,7 @@ export function contributionToJsonLd(
         },
     keywords: contribution.category,
     temporalCoverage: buildTemporalCoverage(contribution.startedAt, contribution.endedAt),
+    ...(contribution.taskUri ? { isBasedOn: contribution.taskUri } : {}),
     ...(options?.evidences && options.evidences.length > 0
       ? {
           hasPart: options.evidences.map((ev) => {
@@ -230,6 +233,46 @@ export function portfolioToJsonLd(
       '@type': 'Audience',
       audienceType: portfolio.visibility,
     },
+  }
+}
+
+const TASK_STATUS_TO_SCHEMA: Record<ProjectTask['status'], string> = {
+  pending: 'https://schema.org/PotentialActionStatus',
+  'in-progress': 'https://schema.org/ActiveActionStatus',
+  completed: 'https://schema.org/CompletedActionStatus',
+}
+
+export function taskToJsonLd(task: ProjectTask) {
+  return {
+    '@context': SCHEMA_CONTEXT,
+    '@type': 'Action',
+    '@id': task.thingUri,
+    identifier: task.id,
+    name: task.title,
+    description: task.description,
+    agent: {
+      '@type': 'Person',
+      '@id': task.assignerWebId,
+    },
+    participant: {
+      '@type': 'Person',
+      '@id': task.assigneeWebId,
+    },
+    object: {
+      '@type': 'Project',
+      '@id': task.projectUri,
+    },
+    actionStatus: TASK_STATUS_TO_SCHEMA[task.status],
+    startTime: task.assignedAt,
+    ...(task.dueAt ? { endTime: task.dueAt } : {}),
+    ...(task.resultContributionUri
+      ? {
+          result: {
+            '@type': 'CreativeWork',
+            '@id': task.resultContributionUri,
+          },
+        }
+      : {}),
   }
 }
 
