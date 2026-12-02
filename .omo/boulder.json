@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "active_work_id": "faris-pbse-trace",
+  "works": {
+    "faris-pbse-trace": {
+      "work_id": "faris-pbse-trace",
+      "active_plan": ".omo/plans/faris-pbse-trace.md",
+      "plan_name": "faris-pbse-trace",
+      "session_ids": [
+        "codex:01a230eb-269a-7512-8064-8cd3d1505b65"
+      ],
+      "status": "active",
+      "worktree_path": "C:\\Users\\FARIS\\OneDrive\\Dokumen\\KULIAH\\SEMESTER 5\\Platform Based Software Engineering\\PBSE-Trace\\.omo\\worktrees\\faris-execution",
+      "tasks": {
+        "1": {
+          "title": "Tetapkan baseline dan daftar perilaku yang harus bertahan",
+          "status": "in_progress"
+        },
+        "2": {
+          "title": "F1 — Sambungkan edit proyek di daftar dan detail",
+          "status": "complete"
+        },
+        "3": {
+          "title": "F1 — Edit, arsip/pulihkan, dan konfirmasi hapus kontribusi",
+          "status": "complete"
+        },
+        "4": {
+          "title": "F2 — Template cepat, autosave draf, dan pemulihan simpan",
+          "status": "complete"
+        },
+        "5": {
+          "title": "F2 — Filter kombinasi dengan status review aktual",
+          "status": "complete"
+        },
+        "6": {
+          "title": "F3 — Checklist bukti dan ringkasan izin undangan",
+          "status": "complete"
+        },
+        "7": {
+          "title": "F3 — Preview inline PDF dan gambar",
+          "status": "complete"
+        },
+        "8": {
+          "title": "F4 — Satukan live preview dan representasi publik",
+          "status": "complete"
+        },
+        "9": {
+          "title": "F4 — Cetak dan simpan PDF dari builder dan viewer",
+          "status": "complete"
+        },
+        "10": {
+          "title": "F5 — Tag keahlian Schema.org yang kompatibel dengan kategori lama",
+          "status": "complete"
+        },
+        "11": {
+          "title": "F5 — Refleksi pada resource privat pemilik",
+          "status": "complete"
+        },
+        "12": {
+          "title": "F5 — Avatar, polish responsif, dan audit aksesibilitas",
+          "status": "pending"
+        },
+        "F1": {
+          "title": "Audit scope dan ownership",
+          "status": "complete"
+        },
+        "F2": {
+          "title": "Verifikasi test, build, dan kompatibilitas",
+          "status": "complete"
+        },
+        "F3": {
+          "title": "Uji end-to-end dan cetak pada browser",
+          "status": "pending"
+        },
+        "F4": {
+          "title": "Cocokkan hasil dengan kebutuhan pengguna",
+          "status": "pending"
+        }
+      }
+    }
+  }
+}
